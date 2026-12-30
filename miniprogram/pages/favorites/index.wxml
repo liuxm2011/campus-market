@@ -33,7 +33,7 @@
           <view class="favorite-copy">
             <view class="favorite-title clamp2">{{item.title}}</view>
             <view class="favorite-value">
-              <text class="favorite-price">¥{{item.priceText}}</text>
+              <text class="favorite-price">{{item.price > 0 ? '¥' + item.priceText : '面议'}}</text>
               <text wx:if="{{item.favPriceText}}" class="favorite-old">¥{{item.favPriceText}}</text>
             </view>
             <view class="account-note">{{item.invalid ? (item.invalidReason || '已失效') : (item.condText || item.timeText)}}</view>

@@ -85,7 +85,7 @@ CREATE TABLE IF NOT EXISTS `ct_product` (
   `category_id`          INT UNSIGNED    NOT NULL                COMMENT '一级分类 ID',
   `title`                VARCHAR(60)     NOT NULL                COMMENT '标题，业务限 2-40 字',
   `description`          VARCHAR(1200)   NOT NULL DEFAULT ''     COMMENT '描述，业务限 10-1000 字',
-  `price`                DECIMAL(10,2)   NOT NULL                COMMENT '售价（标价，即买家实付，BR-01）',
+  `price`                DECIMAL(10,2)   NOT NULL                COMMENT '售价（0 表示面议）',
   `orig_price`           DECIMAL(10,2)   NULL DEFAULT NULL       COMMENT '购入价，仅 > price 时展示「购入价」参考',
   `cond_level`           TINYINT         NOT NULL DEFAULT 2      COMMENT '成色 1全新 2几乎全新 3轻微使用 4明显使用',
   `cover_url`            VARCHAR(255)    NOT NULL DEFAULT ''     COMMENT '封面图 URL（= sort 最小的图片）',
@@ -110,7 +110,7 @@ CREATE TABLE IF NOT EXISTS `ct_product` (
   KEY `idx_school_cat_status_rank` (`school_id`, `category_id`, `status`, `rank_time`),
   KEY `idx_seller_status` (`seller_id`, `status`, `create_time`),
   KEY `idx_school_sold` (`school_id`, `category_id`, `status`, `sold_time`),
-  CONSTRAINT `chk_product_price` CHECK (`price` > 0),
+  CONSTRAINT `chk_product_price` CHECK (`price` >= 0),
   CONSTRAINT `chk_product_orig` CHECK (`orig_price` IS NULL OR `orig_price` >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='商品';
 
@@ -184,7 +184,7 @@ CREATE TABLE IF NOT EXISTS `ct_wanted` (
   `category_id`          INT UNSIGNED    NOT NULL                COMMENT '分类 ID',
   `title`                VARCHAR(60)     NOT NULL                COMMENT '想要什么，业务限 2-40 字',
   `budget_min`           DECIMAL(10,2)   NULL DEFAULT NULL       COMMENT '预算下限，可空',
-  `budget_max`           DECIMAL(10,2)   NOT NULL                COMMENT '预算上限，必填',
+  `budget_max`           DECIMAL(10,2)   NULL DEFAULT NULL       COMMENT '预算上限，可空（空表示面议）',
   `cond_level`           TINYINT         NULL DEFAULT NULL       COMMENT '成色要求，空表示不限',
   `delivery_type`        TINYINT         NOT NULL DEFAULT 0      COMMENT '0面交 1自提点',
   `description`          VARCHAR(300)    NOT NULL DEFAULT ''     COMMENT '补充说明，限 200 字',
@@ -205,7 +205,7 @@ CREATE TABLE IF NOT EXISTS `ct_wanted` (
   KEY `idx_school_cat_status` (`school_id`, `category_id`, `status`, `create_time`),
   KEY `idx_user_status` (`user_id`, `status`),
   KEY `idx_status_expire` (`status`, `expire_time`),
-  CONSTRAINT `chk_wanted_budget` CHECK (`budget_max` > 0 AND (`budget_min` IS NULL OR `budget_max` >= `budget_min`))
+  CONSTRAINT `chk_wanted_budget` CHECK ((`budget_max` IS NULL AND `budget_min` IS NULL) OR (`budget_max` IS NOT NULL AND `budget_max` > 0 AND (`budget_min` IS NULL OR `budget_max` >= `budget_min`)))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='求购（第二类供给，无订单无资金）';
 
 CREATE TABLE IF NOT EXISTS `ct_subscription` (

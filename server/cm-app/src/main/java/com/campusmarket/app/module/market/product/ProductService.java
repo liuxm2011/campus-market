@@ -1,6 +1,7 @@
 package com.campusmarket.app.module.market.product;
 
 import com.campusmarket.app.config.AsyncConfig;
+import com.campusmarket.app.module.system.category.Category;
 import com.campusmarket.app.module.system.category.CategoryMapper;
 import com.campusmarket.app.module.system.config.ConfigService;
 import com.campusmarket.app.support.content.ContentGuard;
@@ -11,8 +12,6 @@ import com.campusmarket.common.api.ErrorCode;
 import com.campusmarket.common.exception.BizException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -65,8 +64,9 @@ public class ProductService {
     private static final int MAX_LIMIT = 50;
     private static final int MAX_TITLE = 40;
     private static final int MAX_DESCRIPTION = 1000;
-    private static final int MIN_DESCRIPTION = 10;
     private static final int MAX_MEET_PLACE = 50;
+    private static final Pattern SKILL_CATEGORY_PATTERN =
+            Pattern.compile("技能|互助|PPT|排版|剪辑|摄影|修图|设计", Pattern.CASE_INSENSITIVE);
 
     /** 游标时间格式，与 {@code CursorCodec} 的 payload 保持一致 */
     private static final DateTimeFormatter CURSOR_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
@@ -539,25 +539,27 @@ public class ProductService {
 
         String description = trimToNull(request.description());
         if (description == null) {
-            throw BizException.paramInvalid("请填写描述");
-        }
-        if (charCount(description) < MIN_DESCRIPTION || charCount(description) > MAX_DESCRIPTION) {
-            throw BizException.paramInvalid("描述需 " + MIN_DESCRIPTION + "-" + MAX_DESCRIPTION + " 个字");
+            description = "";
+        } else if (charCount(description) > MAX_DESCRIPTION) {
+            throw BizException.paramInvalid("描述最多 " + MAX_DESCRIPTION + " 个字");
         }
 
-        if (request.categoryId() == null) {
-            throw BizException.paramInvalid("请选择分类");
-        }
-        if (categoryMapper.countActiveById(request.categoryId()) == 0) {
+        Integer categoryId = request.categoryId();
+        if (categoryId == null) {
+            categoryId = resolveDefaultItemCategoryId();
+        } else if (categoryMapper.countActiveById(categoryId) == 0) {
             throw new BizException(ErrorCode.CATEGORY_NOT_FOUND);
         }
 
         ProductEnums.Cond cond = ProductEnums.Cond.parse(request.condLevel());
         if (cond == null) {
-            throw BizException.paramInvalid("请选择成色");
+            cond = ProductEnums.Cond.LIKE_NEW;
         }
 
         BigDecimal price = parseMoney(request.price(), "售价");
+        if (price == null) {
+            price = BigDecimal.ZERO.setScale(2, RoundingMode.UNNECESSARY);
+        }
         assertPriceValid(price);
 
         BigDecimal origPrice = parseMoney(request.origPrice(), "购入价");
@@ -567,23 +569,19 @@ public class ProductService {
 
         ProductEnums.Delivery delivery = ProductEnums.Delivery.parse(request.deliveryType());
         if (delivery == null) {
-            throw BizException.paramInvalid("请选择交付方式");
+            delivery = ProductEnums.Delivery.MEET;
         }
 
         String meetPlace = trimToNull(request.meetPlace());
-        if (delivery == ProductEnums.Delivery.MEET && meetPlace == null) {
-            throw BizException.paramInvalid("选择面交时请填写约见地点");
-        }
         if (meetPlace != null && charCount(meetPlace) > MAX_MEET_PLACE) {
             throw BizException.paramInvalid("约见地点最多 " + MAX_MEET_PLACE + " 个字");
         }
 
         List<String> imageUrls = normalizeImages(request.images(), isCreate);
 
-        ContactRequest contact = request.contact();
-        if (contact == null) {
-            throw BizException.paramInvalid("请至少填写一种联系方式");
-        }
+        ContactRequest contact = request.contact() != null
+                ? request.contact()
+                : new ContactRequest(null, null, null);
         String phone = trimToNull(contact.phone());
         String wechat = trimToNull(contact.wechat());
         String qq = trimToNull(contact.qq());
@@ -637,8 +635,30 @@ public class ProductService {
             userMapper.updateContact(uid, wechat, qq);
         }
 
-        return new Validated(title, description, request.categoryId(), cond, price, origPrice,
+        return new Validated(title, description, categoryId, cond, price, origPrice,
                 delivery, meetPlace, imageUrls, phone, wechat, qq, contactDecryptFailed);
+    }
+
+    private Integer resolveDefaultItemCategoryId() {
+        List<Category> active = categoryMapper.selectAllActive();
+        if (active == null || active.isEmpty()) {
+            throw new BizException(ErrorCode.CATEGORY_NOT_FOUND);
+        }
+        for (Category c : active) {
+            if ("其他".equals(c.getName()) && !isSkillCategory(c.getName())) {
+                return c.getId();
+            }
+        }
+        for (Category c : active) {
+            if (!isSkillCategory(c.getName())) {
+                return c.getId();
+            }
+        }
+        return active.get(0).getId();
+    }
+
+    private static boolean isSkillCategory(String name) {
+        return name != null && SKILL_CATEGORY_PATTERN.matcher(name).find();
     }
 
     /** 图片 URL 归一化：去重、校验前缀、数量上下限；编辑时允许空数组表示「不改」 */
@@ -685,13 +705,15 @@ public class ProductService {
         return url.startsWith(UPLOAD_PREFIX) && !url.contains("..") && url.length() <= 255;
     }
 
-    /** 售价只校验大于 0：平台不抽成，也不再设置最低可售价 */
+    private static final BigDecimal NEGOTIABLE_PRICE = BigDecimal.ZERO;
+
+    private static boolean isNegotiablePrice(BigDecimal price) {
+        return price != null && price.compareTo(NEGOTIABLE_PRICE) == 0;
+    }
+
     private void assertPriceValid(BigDecimal price) {
-        if (price == null) {
-            throw BizException.paramInvalid("请填写售价");
-        }
-        if (price.compareTo(BigDecimal.ZERO) <= 0) {
-            throw BizException.paramInvalid("售价需大于 0");
+        if (price == null || (!isNegotiablePrice(price) && price.compareTo(NEGOTIABLE_PRICE) < 0)) {
+            throw BizException.paramInvalid("售价不能小于 0");
         }
     }
 
@@ -805,9 +827,9 @@ public class ProductService {
                 row.getCreateTime());
     }
 
-    /** 购入价只在高于售价时展示，否则原样返回会让「购入价 50 / 售价 60」看着像打折 */
     private static BigDecimal displayOrigPrice(BigDecimal orig, BigDecimal price) {
-        if (orig == null || price == null || orig.compareTo(price) <= 0) {
+        if (orig == null || price == null || isNegotiablePrice(price)
+                || price.compareTo(NEGOTIABLE_PRICE) < 0 || orig.compareTo(price) <= 0) {
             return null;
         }
         return orig;
@@ -1072,15 +1094,15 @@ public class ProductService {
      */
     public record ProductRequest(
             @NotBlank(message = "请填写标题") @Size(max = MAX_TITLE, message = "标题过长") String title,
-            @NotBlank(message = "请填写描述") @Size(max = MAX_DESCRIPTION, message = "描述过长") String description,
-            @NotNull(message = "请选择分类") Integer categoryId,
-            @NotBlank(message = "请选择成色") String condLevel,
-            @NotBlank(message = "请填写售价") String price,
+            @Size(max = MAX_DESCRIPTION, message = "描述过长") String description,
+            Integer categoryId,
+            String condLevel,
+            String price,
             String origPrice,
             List<String> images,
-            @NotBlank(message = "请选择交付方式") String deliveryType,
+            String deliveryType,
             String meetPlace,
-            @Valid @NotNull(message = "请至少填写一种联系方式") ContactRequest contact,
+            @Valid ContactRequest contact,
             Boolean aiGenerated) {
     }
 

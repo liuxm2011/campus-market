@@ -1,8 +1,10 @@
 package com.campusmarket.app.module.wanted;
 
 import com.campusmarket.app.module.market.product.ProductEnums;
+import com.campusmarket.app.module.system.category.Category;
 import com.campusmarket.app.module.system.category.CategoryMapper;
 import com.campusmarket.app.module.system.config.ConfigService;
+import com.campusmarket.app.module.system.user.User;
 import com.campusmarket.app.support.content.ContentGuard;
 import com.campusmarket.app.support.crypto.ContactCipher;
 import com.campusmarket.app.support.ratelimit.RateLimiter;
@@ -89,33 +91,61 @@ public class WantedService {
         String title = request.title().trim();
         contentGuard.assertClean(title, request.description());
 
-        int categoryId = parseCategoryId(request.categoryId());
-        if (categoryMapper.countActiveById(categoryId) == 0) {
-            throw new BizException(ErrorCode.CATEGORY_NOT_FOUND);
-        }
+        int categoryId = resolveCategoryId(request.categoryId());
 
-        BigDecimal budgetMin = parseBudget(request.budgetMin(), false);
-        BigDecimal budgetMax = parseBudget(request.budgetMax(), true);
-        if (budgetMin != null && budgetMax.compareTo(budgetMin) < 0) {
+        BigDecimal budgetMin = parseBudget(request.budgetMin());
+        BigDecimal budgetMax = parseBudget(request.budgetMax());
+        if (budgetMin != null && budgetMax == null) {
+            budgetMax = budgetMin;
+        }
+        if (budgetMin != null && budgetMax != null && budgetMax.compareTo(budgetMin) < 0) {
             throw new BizException(ErrorCode.WANTED_BUDGET_INVALID);
         }
 
         ProductEnums.Cond cond = ProductEnums.Cond.parse(request.condLevel());
         ProductEnums.Delivery delivery = ProductEnums.Delivery.parse(request.deliveryType());
         if (delivery == null) {
-            throw BizException.paramInvalid("请选择交付方式");
+            delivery = ProductEnums.Delivery.MEET;
         }
 
         String phone = normalizePhone(request.phone());
-        String wechat = nullToEmpty(request.wechat()).trim();
-        String qq = nullToEmpty(request.qq()).trim();
-        if (phone == null && wechat.isEmpty() && qq.isEmpty()) {
+        String wechat = trimToNull(request.wechat());
+        String qq = trimToNull(request.qq());
+        if (phone == null || wechat == null || qq == null) {
+            User u = userMapper.selectById(uid);
+            if (u != null) {
+                if (phone == null && u.hasPhone() && u.getPhoneCipher() != null) {
+                    try {
+                        phone = contactCipher.decrypt(u.getPhoneCipher());
+                    } catch (IllegalStateException e) {
+                        log.error("用户绑定手机号解密失败 uid={}", uid, e);
+                    }
+                }
+                if (wechat == null) {
+                    wechat = trimToNull(u.getWechat());
+                }
+                if (qq == null) {
+                    qq = trimToNull(u.getQq());
+                }
+            }
+        }
+        if (phone == null && wechat == null && qq == null) {
             throw BizException.paramInvalid("请至少留下一种联系方式");
+        }
+        if (wechat != null && wechat.length() > 64) {
+            throw BizException.paramInvalid("微信号过长");
+        }
+        if (qq != null && !qq.matches("^\\d{5,12}$")) {
+            throw BizException.paramInvalid("请填写正确的 QQ 号");
         }
 
         int maxActive = Math.max(1, configService.getInt("mk.wanted.max.active", 5));
         if (wantedMapper.countActive(uid) >= maxActive) {
             throw new BizException(ErrorCode.RATE_LIMITED, "同时有效的求购已达 " + maxActive + " 条上限");
+        }
+
+        if (wechat != null || qq != null) {
+            userMapper.updateContact(uid, wechat, qq);
         }
 
         int expireDays = Math.max(1, configService.getInt("mk.wanted.expire.days", 15));
@@ -133,8 +163,8 @@ public class WantedService {
         wanted.setDescription(nullToEmpty(request.description()).trim());
         wanted.setContactPhoneCipher(contactCipher.encrypt(phone));
         wanted.setContactPhoneTail(ContactCipher.tailOf(phone));
-        wanted.setContactWechat(wechat);
-        wanted.setContactQq(qq);
+        wanted.setContactWechat(nullToEmpty(wechat));
+        wanted.setContactQq(nullToEmpty(qq));
         wanted.setStatus(WantedEnums.Status.ACTIVE.code());
         wanted.setExpireTime(expireAt);
 
@@ -462,6 +492,26 @@ public class WantedService {
         }
     }
 
+    private int resolveCategoryId(String raw) {
+        if (raw == null || raw.isBlank()) {
+            List<Category> active = categoryMapper.selectAllActive();
+            if (active == null || active.isEmpty()) {
+                throw new BizException(ErrorCode.CATEGORY_NOT_FOUND);
+            }
+            for (Category c : active) {
+                if ("其他".equals(c.getName())) {
+                    return c.getId();
+                }
+            }
+            return active.get(0).getId();
+        }
+        int id = parseCategoryId(raw);
+        if (categoryMapper.countActiveById(id) == 0) {
+            throw new BizException(ErrorCode.CATEGORY_NOT_FOUND);
+        }
+        return id;
+    }
+
     private static int parseCategoryId(String raw) {
         try {
             int id = Integer.parseInt(raw == null ? "" : raw.trim());
@@ -474,11 +524,8 @@ public class WantedService {
         }
     }
 
-    private static BigDecimal parseBudget(String raw, boolean required) {
+    private static BigDecimal parseBudget(String raw) {
         if (raw == null || raw.isBlank()) {
-            if (required) {
-                throw BizException.paramInvalid("请填写预算上限");
-            }
             return null;
         }
         try {
@@ -490,6 +537,14 @@ public class WantedService {
         } catch (NumberFormatException e) {
             throw new BizException(ErrorCode.WANTED_BUDGET_INVALID);
         }
+    }
+
+    private static String trimToNull(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String trimmed = raw.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     private static String normalizePhone(String raw) {

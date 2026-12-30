@@ -115,7 +115,8 @@
           <view class="pbody">
             <view class="ptitle clamp2">{{item.title}}</view>
             <view class="price prow">
-              <text class="price-cny">¥</text>{{item.priceText}}
+              <block wx:if="{{item.price > 0}}"><text class="price-cny">¥</text>{{item.priceText}}</block>
+              <text wx:else>面议</text>
             </view>
             <view class="pmeta">{{item.metaText}}</view>
           </view>

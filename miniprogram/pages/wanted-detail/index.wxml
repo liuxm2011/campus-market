@@ -45,7 +45,7 @@
       <view wx:for="{{similar}}" wx:key="id" class="demand-related" data-id="{{item.id}}" bindtap="goSim" aria-role="button">
         <image class="demand-related-image" src="{{item.cover}}" mode="aspectFill" lazy-load />
         <view class="demand-related-title clamp2">{{item.title}}</view>
-        <text class="demand-budget">¥{{item.priceText}}</text>
+        <text class="demand-budget">{{item.price > 0 ? '¥' + item.priceText : '面议'}}</text>
       </view>
     </view>
 

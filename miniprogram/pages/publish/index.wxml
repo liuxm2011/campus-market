@@ -35,7 +35,7 @@
           <view class="form-heading">{{editId ? '编辑闲置' : '出闲置'}}</view>
           <button class="form-back" bindtap="showChooser" aria-label="返回发布入口">返回</button>
         </view>
-        <view class="form-note">{{editId ? '更新照片和说明，让同学看到最新信息。' : '拍张实物照，写清成色和价格。'}}</view>
+        <view class="form-note">{{editId ? '更新照片和信息，同学随时看到最新状态。' : '拍张实物照，AI 自动帮你填标题和分类。'}}</view>
       </view>
     </view>
 
@@ -46,100 +46,129 @@
     </view>
     <block wx:else>
       <view wx:if="{{fromWanted}}" class="publish-prefill">已带入同学需求的分类</view>
+
       <view class="card formcard">
         <view class="field">
-          <view class="flabel">闲置标题 <text class="required">*</text> <text class="fl-hint">{{title.length}}/30</text></view>
-          <input class="input" placeholder="例：高等数学教材 同济第七版" value="{{title}}" bindinput="onTitle" maxlength="30" />
-        </view>
-        <view class="field">
-          <view class="flabel">分类 <text class="required">*</text></view>
-          <picker range="{{categories}}" range-key="name" value="{{catIndex}}" bindchange="onCat">
-            <view class="picker2">
-              <text class="{{catIndex >= 0 ? '' : 'ph'}}">{{catIndex >= 0 ? categories[catIndex].name : '选择分类'}}</text>
-              <text class="arrow">›</text>
-            </view>
-          </picker>
-        </view>
-        <view class="field">
-          <view class="flabel">照片 <text class="required">*</text> <text class="fl-hint">{{images.length}}/9</text></view>
+          <view class="flabel">实物照片 <text class="required">*</text> <text class="fl-hint">{{images.length}}/9，第一张为主图</text></view>
           <view class="img-grid">
             <view wx:for="{{images}}" wx:key="*this" class="img-item">
               <image src="{{item}}" mode="aspectFill" class="img" />
+              <view wx:if="{{index === 0}}" class="img-cover-tag">主图</view>
               <view class="img-x" data-idx="{{index}}" catchtap="remove">×</view>
             </view>
             <view wx:if="{{images.length < 9}}" class="img-add" bindtap="choose" aria-role="button">
               <text class="img-add-icon">＋</text>
-              <text>添加照片</text>
+              <text>{{images.length ? '继续添加' : '拍图/选图'}}</text>
             </view>
           </view>
-          <view class="hint mt8">第一张为主图，建议实拍</view>
-          <view wx:if="{{aiQuota && aiQuota.enabled}}" class="ai-bar" bindtap="onAiSuggest">
-            <view class="mk-icon icon-edit ai-ic"></view>
-            <view class="ai-main">
-              <view class="ai-t">AI 帮我写</view>
-              <view class="ai-s">拍下商品，自动生成标题和描述{{aiQuota.remainToday > 0 ? '（今日剩 ' + aiQuota.remainToday + ' 次）' : ''}}</view>
-            </view>
-            <text class="arrow">›</text>
+
+          <view wx:if="{{aiSuggesting}}" class="ai-status">
+            <text class="ai-status-text">AI 正在识图并整理信息…</text>
+          </view>
+          <view wx:elif="{{images.length && (!aiQuota || aiQuota.enabled !== false)}}" class="ai-status">
+            <text class="ai-status-text">{{aiStatusText || '已选照片，可一键让 AI 整理标题和参考价'}}</text>
+            <text class="ai-retry" bindtap="onAiSuggest" aria-role="button">重新 AI 识别</text>
+          </view>
+
+          <view wx:if="{{aiRiskLevel === 'BLOCK'}}" class="ai-risk-banner">
+            <text class="ai-risk-title">合规提示：</text>
+            <text>{{aiRiskReason || '该商品可能涉及违禁或受限品类，请核对后再发布。'}}</text>
           </view>
         </view>
+
         <view class="field">
-          <view class="flabel">成色 <text class="required">*</text></view>
-          <view class="chips">
-            <view wx:for="{{condLevels}}" wx:key="*this"
-                  class="chip {{condIndex === index ? 'chip-on' : ''}}"
-                  data-idx="{{index}}" bindtap="onCondTap">{{item}}</view>
-          </view>
+          <view class="flabel">标题 <text class="required">*</text> <text class="fl-hint">{{title.length}}/30</text></view>
+          <input class="input" placeholder="例：同济高数第七版教材 / 宿舍小风扇" value="{{title}}" bindinput="onTitle" maxlength="30" />
+          <textarea class="textarea quick-desc" placeholder="成色、入手渠道等（选填）" value="{{description}}" bindinput="onDesc" maxlength="500" />
         </view>
+
         <view class="field">
-          <view class="flabel">描述 <text class="required">*</text> <text class="fl-hint">{{description.length}}/500，至少 10 字</text></view>
-          <textarea class="textarea form-description" placeholder="成色、购买时间、转手原因…" value="{{description}}" bindinput="onDesc" maxlength="500" />
-        </view>
-        <view class="field">
-          <view class="flabel">售价 <text class="required">*</text></view>
-          <view class="range">
-            <view class="box">
+          <view class="flabel">售价 <text class="required" wx:if="{{!negotiable}}">*</text> <text class="fl-hint">{{negotiable ? '已选面议，私聊定价格' : '也可直接选面议'}}</text></view>
+          <view class="price-row">
+            <view class="box price-box {{negotiable ? 'price-box-muted' : ''}}">
               <text class="cny">¥</text>
-              <input class="input" type="digit" placeholder="0.00" value="{{price}}" bindinput="onPrice" />
+              <input class="input" type="digit" placeholder="{{negotiable ? '面议' : '0.00'}}" value="{{price}}" bindinput="onPrice" />
             </view>
+            <view class="neg-pill {{negotiable ? 'neg-pill-on' : ''}}" bindtap="onToggleNegotiable" aria-role="button">面议</view>
           </view>
-        </view>
-        <view class="field">
-          <view class="flabel">购入价 <text class="fl-hint">选填，供价格参考</text></view>
-          <view class="range">
-            <view class="box">
-              <text class="cny">¥</text>
-              <input class="input" type="digit" placeholder="0.00" value="{{origPrice}}" bindinput="onOrig" />
-            </view>
-          </view>
-        </view>
-        <view class="field">
-          <view class="flabel">交付方式 <text class="required">*</text></view>
-          <view class="chips">
-            <view class="chip {{deliveryType === 'MEET' ? 'chip-on' : ''}}" data-type="MEET" bindtap="onDelivery">校内面交</view>
-            <view class="chip {{deliveryType === 'PICKUP' ? 'chip-on' : ''}}" data-type="PICKUP" bindtap="onDelivery">自提点</view>
-          </view>
-          <view wx:if="{{deliveryType === 'MEET'}}" class="meetwrap">
-            <input class="input" placeholder="约见地点（必填），例：图书馆东门" value="{{meetPlace}}" bindinput="onMeet" />
-          </view>
-        </view>
-        <view class="field">
-          <view class="flabel">联系方式 <text class="required">*</text> <text class="fl-hint">自动从你的资料带入，可修改</text></view>
-          <view class="contact-row">
-            <input class="input" type="number" maxlength="11" placeholder="{{hasPhone ? '已绑定手机号自动使用，可不填' : '手机号（选填）'}}"
-                   value="{{contact.phone}}" bindinput="onContactPhone" />
-          </view>
-          <view class="contact-row">
-            <input class="input" maxlength="64" placeholder="微信号（选填）"
-                   value="{{contact.wechat}}" bindinput="onContactWechat" />
-          </view>
-          <view class="contact-row">
-            <input class="input" type="number" maxlength="12" placeholder="QQ 号（选填）"
-                   value="{{contact.qq}}" bindinput="onContactQq" />
+          <view wx:if="{{aiPriceHints.length}}" class="price-hints">
+            <text class="price-hints-label">AI 参考价：</text>
+            <view wx:for="{{aiPriceHints}}" wx:key="*this" class="price-hint-chip" data-price="{{item}}" bindtap="onPickPriceHint">¥{{item}}</view>
           </view>
         </view>
       </view>
 
-      <!-- 发布规范（p13 .rule：合规文案，提交前告知底线） -->
+      <view class="card fold-card">
+        <view class="fold-head" bindtap="toggleMore" aria-role="button" aria-expanded="{{showMore}}">
+          <view class="fold-summary ellipsis">
+            分类：{{catIndex >= 0 && categories[catIndex] ? categories[catIndex].name : '自动匹配'}} · {{condLevels[condIndex]}} · {{deliveryType === 'PICKUP' ? '自提点' : '校内面交'}}
+          </view>
+          <text class="fold-toggle">{{showMore ? '收起 ▴' : '展开修改 ▾'}}</text>
+        </view>
+        <view wx:if="{{showMore}}" class="fold-body">
+          <view class="field">
+            <view class="flabel">分类 <text class="fl-hint">不选则自动匹配</text></view>
+            <picker range="{{categories}}" range-key="name" value="{{catIndex >= 0 ? catIndex : 0}}" bindchange="onCat">
+              <view class="picker2">
+                <text class="{{catIndex >= 0 ? '' : 'ph'}}">{{catIndex >= 0 && categories[catIndex] ? categories[catIndex].name : '自动匹配分类'}}</text>
+                <text class="arrow">›</text>
+              </view>
+            </picker>
+          </view>
+          <view class="field">
+            <view class="flabel">成色</view>
+            <view class="chips">
+              <view wx:for="{{condLevels}}" wx:key="*this"
+                    class="chip {{condIndex === index ? 'chip-on' : ''}}"
+                    data-idx="{{index}}" bindtap="onCondTap">{{item}}</view>
+            </view>
+          </view>
+          <view class="field">
+            <view class="flabel">购入价 <text class="fl-hint">选填，供价格参考</text></view>
+            <view class="range">
+              <view class="box">
+                <text class="cny">¥</text>
+                <input class="input" type="digit" placeholder="0.00" value="{{origPrice}}" bindinput="onOrig" />
+              </view>
+            </view>
+          </view>
+          <view class="field">
+            <view class="flabel">交付方式</view>
+            <view class="chips">
+              <view class="chip {{deliveryType === 'MEET' ? 'chip-on' : ''}}" data-type="MEET" bindtap="onDelivery">校内面交</view>
+              <view class="chip {{deliveryType === 'PICKUP' ? 'chip-on' : ''}}" data-type="PICKUP" bindtap="onDelivery">自提点</view>
+            </view>
+            <view wx:if="{{deliveryType === 'MEET'}}" class="meetwrap">
+              <input class="input" placeholder="约见地点（选填），例：图书馆东门" value="{{meetPlace}}" bindinput="onMeet" />
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view class="card fold-card">
+        <view class="fold-head" bindtap="toggleContactEdit" aria-role="button" aria-expanded="{{showContactEdit}}">
+          <view class="fold-summary ellipsis">联系方式：{{contactSummary}}</view>
+          <text class="fold-toggle">{{showContactEdit ? '收起 ▴' : '修改 ▾'}}</text>
+        </view>
+        <view wx:if="{{showContactEdit}}" class="fold-body">
+          <view class="field">
+            <view class="flabel">联系方式 <text class="fl-hint">均选填，留空默认沿用账号资料</text></view>
+            <view class="contact-row">
+              <input class="input" type="number" maxlength="11" placeholder="{{hasPhone ? '已绑定手机号自动使用，可不填' : '手机号（选填）'}}"
+                     value="{{contact.phone}}" bindinput="onContactPhone" />
+            </view>
+            <view class="contact-row">
+              <input class="input" maxlength="64" placeholder="微信号（选填）"
+                     value="{{contact.wechat}}" bindinput="onContactWechat" />
+            </view>
+            <view class="contact-row">
+              <input class="input" type="number" maxlength="12" placeholder="QQ 号（选填）"
+                     value="{{contact.qq}}" bindinput="onContactQq" />
+            </view>
+          </view>
+        </view>
+      </view>
+
       <view class="pub-rule">请发布真实的闲置信息。禁止发布违禁品、代写代考或假冒商品。</view>
 
       <view class="actionbar above-tabbar">

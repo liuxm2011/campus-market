@@ -147,11 +147,9 @@ cm:
 
   # 火山引擎 Coding Plan：端点必须是 /api/coding/v3
   # 标准 /api/v3 对该订阅模型报 ModelNotOpen（原项目实测）
-  # 模型口径（2026-10-28 换）：doubao-seed-2-1-lite-260915 可关闭思考且支持图片输入，
-  # 纯文本实测 1.2s、带图 3.2s；旧 glm-5.3-flash 思考关不掉（400）、单次 9~14.5s 且无视觉能力。
   ai:
     base-url: ${AI_BASE_URL:https://ark.cn-beijing.volces.com/api/coding/v3}
     api-key: ${AI_API_KEY:}
-    model: ${AI_MODEL:doubao-seed-2-1-lite-260915}
+    model: ${AI_MODEL:doubao-seed-2.0-mini}
     # 带图请求含 base64 上传与模型推理，12s 足够；网关/模型抖动时宁可降级也不要占住 Tomcat 线程
     timeout-ms: ${AI_TIMEOUT_MS:12000}

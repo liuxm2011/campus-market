@@ -1,7 +1,6 @@
 @import "../../styles/publish-form.wxss";
 
 .publish-page { padding: 24rpx 36rpx 176rpx; color: var(--ink); background: var(--bg); }
-/* 提交栏贴在自定义底栏上方。底栏高度为 88rpx 按钮、18rpx 内边距及 1rpx 边线。 */
 .publish-page.form-page {
   padding-top: 16rpx;
   padding-bottom: 260rpx;
@@ -61,9 +60,20 @@
 .form-back:active { opacity: .75; }
 .publish-link { display: inline-block; padding: 20rpx 0 20rpx 12rpx; color: var(--primary); font-size: 25rpx; }
 .publish-prefill { margin: 14rpx 0; padding: 14rpx 18rpx; border-radius: 12rpx; background: var(--campfire-honey); color: var(--ink); font-size: 25rpx; }
+
 .img-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16rpx; }
 .img-item, .img-add { position: relative; height: 196rpx; }
 .img { width: 100%; height: 100%; border-radius: 16rpx; background: var(--soft); }
+.img-cover-tag {
+  position: absolute;
+  left: 8rpx;
+  bottom: 8rpx;
+  padding: 2rpx 10rpx;
+  border-radius: 8rpx;
+  background: rgba(60, 39, 29, .78);
+  color: #FFFDF8;
+  font-size: 20rpx;
+}
 .img-x {
   position: absolute;
   top: 0;
@@ -89,19 +99,94 @@
   font-size: 24rpx;
 }
 .img-add-icon { font-size: 46rpx; line-height: 1.2; }
-.ai-bar {
+
+.ai-status {
   display: flex;
   align-items: center;
-  gap: 14rpx;
+  justify-content: space-between;
+  gap: 12rpx;
   margin-top: 16rpx;
-  padding: 16rpx 20rpx;
+  padding: 14rpx 18rpx;
   border-radius: 14rpx;
-  color: var(--ink);
-  background: var(--soft);
+  background: var(--soft-2);
+  border: 1px solid var(--line);
 }
-.ai-main { flex: 1; min-width: 0; }
-.ai-t { font-size: 29rpx; font-weight: 750; }
-.ai-s, .pub-rule { color: var(--hint); font-size: 24rpx; }
-.ai-ic { width: 40rpx; height: 40rpx; color: var(--primary); }
+.ai-status-text { flex: 1; min-width: 0; font-size: 24rpx; color: var(--sub); line-height: 1.4; }
+.ai-retry {
+  flex: none;
+  padding: 8rpx 16rpx;
+  border-radius: 999rpx;
+  background: var(--campfire-clay);
+  color: var(--primary-deep);
+  font-size: 23rpx;
+  font-weight: 650;
+}
+.ai-risk-banner {
+  margin-top: 14rpx;
+  padding: 14rpx 18rpx;
+  border-radius: 12rpx;
+  background: #FDECEB;
+  border: 1px solid #F3B7B2;
+  color: #9E273E;
+  font-size: 24rpx;
+  line-height: 1.45;
+}
+.ai-risk-title { font-weight: 750; }
+
+.quick-desc { height: 112rpx; margin-top: 14rpx; }
+
+.price-row { display: flex; align-items: center; gap: 14rpx; }
+.price-box { flex: 1; min-width: 0; }
+.price-box-muted { opacity: .6; }
+.neg-pill {
+  flex: none;
+  padding: 18rpx 26rpx;
+  border-radius: 16rpx;
+  border: 1px solid var(--line-strong);
+  background: var(--soft-2);
+  color: var(--sub);
+  font-size: 27rpx;
+  font-weight: 650;
+}
+.neg-pill-on {
+  border-color: var(--primary);
+  background: var(--campfire-clay);
+  color: var(--primary-deep);
+}
+.price-hints {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin-top: 14rpx;
+}
+.price-hints-label { font-size: 23rpx; color: var(--hint); }
+.price-hint-chip {
+  padding: 6rpx 18rpx;
+  border-radius: 999rpx;
+  background: var(--soft);
+  color: var(--primary-deep);
+  font-size: 24rpx;
+  font-weight: 650;
+}
+
+.fold-card {
+  margin-top: 18rpx;
+  padding: 0 22rpx;
+  border: 1px solid var(--line);
+  border-radius: var(--r-xs);
+  background: var(--card);
+}
+.fold-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 24rpx 0;
+}
+.fold-summary { flex: 1; min-width: 0; font-size: 26rpx; color: var(--sub); }
+.fold-toggle { flex: none; font-size: 24rpx; color: var(--primary); font-weight: 650; }
+.fold-body { border-top: 1px solid var(--line); padding-bottom: 8rpx; }
+
 .meetwrap { margin-top: 18rpx; }
-.pub-rule { margin-top: 22rpx; }
+.pub-rule { margin-top: 22rpx; color: var(--hint); font-size: 24rpx; }

@@ -1,8 +1,5 @@
 package com.campusmarket.app.module.ai;
 
-/**
- * AI 域响应体（AI01、AI03）。
- */
 public final class AiVO {
 
     private AiVO() {
@@ -10,17 +7,28 @@ public final class AiVO {
 
     public static final String DISCLAIMER = "AI 生成，请核对后发布";
 
-    /**
-     * @param source        AI / RULE（RULE=规则模板兜底）
-     * @param fallbackReason 降级原因，仅 source=RULE 时非空
-     */
-    public record SuggestResult(String title, String description, Integer categoryId,
-                                String categoryName, String source, String fallbackReason,
-                                String disclaimer) {
+    public record SuggestResult(
+            String title, String description,
+            Integer categoryId, String categoryName,
+            String condLevel,
+            Integer priceMin, Integer priceMax,
+            String riskLevel, String riskReason,
+            String source, String fallbackReason, String disclaimer
+    ) {
+    }
+
+    public record WantedParseResult(
+            String title, String description,
+            Integer categoryId, String categoryName,
+            String budgetMin, String budgetMax,
+            String condLevel, String suggestedKind,
+            String riskLevel, String riskReason,
+            String source, String fallbackReason
+    ) {
     }
 
     /**
-     * @param enabled false 时前端隐藏「AI 帮我写」入口
+     * @param enabled false 时前端隐藏 AI 辅助入口
      */
     public record QuotaResult(boolean enabled, int remainToday, int dailyLimit) {
     }

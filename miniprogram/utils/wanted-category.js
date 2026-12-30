@@ -7,9 +7,13 @@ function isSkillCategory(category) {
 }
 
 function formatWantedBudget(wanted) {
-  if (wanted.budgetMax === null || wanted.budgetMax === undefined || wanted.budgetMax === '') return ''
+  if (!wanted || wanted.budgetMax === null || wanted.budgetMax === undefined || wanted.budgetMax === '' || Number(wanted.budgetMax) <= 0) {
+    return '预算面议'
+  }
   const max = `¥${money(wanted.budgetMax)}`
-  if (wanted.budgetMin === null || wanted.budgetMin === undefined || wanted.budgetMin === '') return `预算 ${max} 内`
+  if (wanted.budgetMin === null || wanted.budgetMin === undefined || wanted.budgetMin === '' || Number(wanted.budgetMin) <= 0) {
+    return `预算 ${max} 内`
+  }
   const min = `¥${money(wanted.budgetMin)}`
   return min === max ? `预算 ${max}` : `预算 ${min}–${max}`
 }

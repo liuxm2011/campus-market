@@ -10,3 +10,75 @@
 }
 .form-kind::after { border: 0; }
 .form-kinds .form-kind-active { color: var(--primary-deep); background: var(--card); box-shadow: 0 0 0 1px var(--line); }
+
+.preset-section { margin-top: 20rpx; }
+.preset-label { font-size: 24rpx; color: var(--hint); margin-bottom: 12rpx; }
+.preset-chips { display: flex; flex-wrap: wrap; gap: 12rpx; }
+.preset-chip {
+  padding: 10rpx 20rpx;
+  border-radius: 999rpx;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--sub);
+  font-size: 25rpx;
+  font-weight: 600;
+}
+.preset-chip-on {
+  border-color: var(--primary);
+  background: var(--campfire-clay);
+  color: var(--primary-deep);
+}
+
+.sentence-card { margin-top: 18rpx; }
+.sentence-input { height: 188rpx; }
+
+.ai-parse-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  margin-top: 14rpx;
+  padding-top: 14rpx;
+  border-top: 1px dashed var(--line);
+}
+.ai-parse-tip { flex: 1; min-width: 0; font-size: 23rpx; color: var(--hint); line-height: 1.4; }
+.ai-parse-btn {
+  flex: none;
+  padding: 10rpx 22rpx;
+  border-radius: 999rpx;
+  background: var(--campfire-honey);
+  color: var(--ink);
+  font-size: 24rpx;
+  font-weight: 700;
+}
+.ai-parse-btn-busy { opacity: .65; }
+
+.ai-risk-banner {
+  margin-top: 14rpx;
+  padding: 14rpx 18rpx;
+  border-radius: 12rpx;
+  background: #FDECEB;
+  border: 1px solid #F3B7B2;
+  color: #9E273E;
+  font-size: 24rpx;
+  line-height: 1.45;
+}
+.ai-risk-title { font-weight: 750; }
+
+.fold-card {
+  margin-top: 18rpx;
+  padding: 0 22rpx;
+  border: 1px solid var(--line);
+  border-radius: var(--r-xs);
+  background: var(--card);
+}
+.fold-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 24rpx 0;
+}
+.fold-summary { flex: 1; min-width: 0; font-size: 25rpx; color: var(--sub); }
+.fold-toggle { flex: none; font-size: 24rpx; color: var(--primary); font-weight: 650; }
+.fold-body { border-top: 1px solid var(--line); padding-bottom: 8rpx; }

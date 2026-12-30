@@ -72,16 +72,18 @@ function category(id) {
   return requireData(categories.find(c => c.id === Number(id)), '请选择本地演示分类')
 }
 
-function price(value) {
+function price(value, { allowZero = false } = {}) {
   const amount = Number(value)
-  if (!Number.isFinite(amount) || amount <= 0) fail('请填写有效金额')
+  if (!Number.isFinite(amount) || (allowZero ? amount < 0 : amount <= 0)) fail('请填写有效金额')
   return amount.toFixed(2)
 }
 
 function saveProduct(body, school, existing) {
+  const cat = body.categoryId ? category(body.categoryId) : categories[0]
+  const rawPrice = body.price === undefined || body.price === null || body.price === '' ? 0 : body.price
   const copy = makeProduct({
     id: existing?.id || String(++sequence), title: String(body.title || '').trim(),
-    description: String(body.description || ''), categoryId: category(body.categoryId).id, price: price(body.price),
+    description: String(body.description || ''), categoryId: cat.id, price: price(rawPrice, { allowZero: true }),
     cover: body.images?.[0] || existing?.cover || '/mk/demo-images/books.webp',
     schoolId: school.id, own: true, status: existing?.status || 'ON_SALE'
   })
@@ -183,7 +185,43 @@ export function resolveDemoRequest(method, path, query, authorization, body = {}
   }
   if (method === 'POST' && path === '/user/logout') return {}
   if (method === 'POST' && path === '/ai/publish-suggest') {
-    return { title: '闲置好物，支持校内面交', description: '功能正常，有正常使用痕迹。欢迎先看实物再决定。', source: 'RULE' }
+    const matched = categories.find(c => Number(c.id) === Number(body.categoryId)) || categories[0]
+    return {
+      title: body.titleDraft || '闲置好物，支持校内面交',
+      description: '成色不错，功能正常，欢迎本校同学先看实物再决定。',
+      categoryId: matched ? matched.id : null,
+      categoryName: matched ? matched.name : '',
+      condLevel: 'LIKE_NEW',
+      priceMin: 18,
+      priceMax: 35,
+      riskLevel: 'PASS',
+      riskReason: '',
+      source: 'RULE',
+      fallbackReason: 'DEMO',
+      disclaimer: 'AI 建议仅供参考，请按实物核对'
+    }
+  }
+  if (method === 'POST' && path === '/ai/wanted-parse') {
+    const text = String(body.text || '').trim()
+    const isSkill = body.kind === 'skill' || /PPT|剪辑|摄影|海报|修图|帮忙/i.test(text)
+    const nums = [...text.matchAll(/(\d+(?:\.\d+)?)/g)].map(m => Number(m[1])).filter(n => n > 0 && n < 100000)
+    const budgetMax = nums.length ? nums[nums.length - 1] : null
+    const budgetMin = nums.length >= 2 && nums[0] < budgetMax ? nums[0] : null
+    const matched = categories.find(c => isSkill ? /技能|PPT|剪辑|摄影|设计/i.test(c.name) : !/技能|PPT|剪辑|摄影|设计/i.test(c.name)) || categories[0]
+    return {
+      title: text.slice(0, 40) || (isSkill ? '找同学帮忙' : '校内求购物品'),
+      description: text.slice(0, 200),
+      categoryId: matched ? matched.id : null,
+      categoryName: matched ? matched.name : '',
+      budgetMin,
+      budgetMax,
+      condLevel: isSkill ? null : 'LIKE_NEW',
+      suggestedKind: isSkill ? 'skill' : 'item',
+      riskLevel: 'PASS',
+      riskReason: '',
+      source: 'RULE',
+      fallbackReason: 'DEMO'
+    }
   }
   if (method === 'POST' && path === '/products') return saveProduct(body, school)
   const product = /^\/products\/(\d+)(?:\/(favorite|on-shelf|off-shelf|sold|share))?$/.exec(path)
@@ -210,9 +248,14 @@ export function resolveDemoRequest(method, path, query, authorization, body = {}
     }
   }
   if (method === 'POST' && path === '/wanted') {
+    const cat = body.categoryId ? category(body.categoryId) : categories[0]
+    const hasMax = body.budgetMax !== undefined && body.budgetMax !== null && body.budgetMax !== ''
+    const hasMin = body.budgetMin !== undefined && body.budgetMin !== null && body.budgetMin !== ''
     const post = makeWanted({
       id: String(++sequence), title: String(body.title || '').trim(), description: String(body.description || ''),
-      categoryId: category(body.categoryId).id, budgetMax: price(body.budgetMax), budgetMin: body.budgetMin ? price(body.budgetMin) : null,
+      categoryId: cat.id,
+      budgetMax: hasMax ? price(body.budgetMax) : null,
+      budgetMin: hasMin ? price(body.budgetMin) : null,
       own: true, schoolId: school.id
     })
     if (!post.title) fail('请填写标题')

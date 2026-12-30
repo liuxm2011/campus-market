@@ -71,7 +71,8 @@
       <view class="pblock">
         <view class="h2 detail-title">{{p.title}}</view>
         <view class="price-line">
-          <text class="price price-lg"><text class="price-cny">¥</text>{{p.priceText}}</text>
+          <text wx:if="{{p.price > 0}}" class="price price-lg"><text class="price-cny">¥</text>{{p.priceText}}</text>
+          <text wx:else class="price price-lg">面议</text>
           <text wx:if="{{p.origPriceText}}" class="orig-hint">发布者购入价 ¥{{p.origPriceText}}</text>
         </view>
         <view class="sub detail-stats">
@@ -144,7 +145,10 @@
                   <view wx:if="{{item.condText}}" class="sim-cond">{{item.condText}}</view>
                 </view>
                 <view class="simtitle clamp2">{{item.title}}</view>
-                <view class="price price-sm"><text class="price-cny">¥</text>{{item.priceText}}</view>
+                <view class="price price-sm">
+                  <block wx:if="{{item.price > 0}}"><text class="price-cny">¥</text>{{item.priceText}}</block>
+                  <text wx:else>面议</text>
+                </view>
               </view>
             </block>
           </view>

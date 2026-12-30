@@ -22,10 +22,9 @@ import java.util.Map;
  * <p><b>端点必须是 {@code /api/coding/v3}</b>：标准 {@code /api/v3} 对该订阅模型报
  * {@code ModelNotOpen}（原项目实测）。
  *
- * <p><b>默认模型 {@code doubao-seed-2-1-lite-260915}</b>：同订阅下可关闭思考
- * （{@code thinking.type=disabled}），纯文本约 1.2s、带图约 3.2s，且支持图片输入
- * （{@code input_modalities=[text,image]}）。glm 系**不能**加该参数（400 InvalidParameter），
- * 所以按模型名前缀判断，glm 保持原样。
+ * <p><b>默认模型 {@code doubao-seed-2.0-mini}</b>：同订阅下可关闭思考
+ * （{@code thinking.type=disabled}），支持图片输入与高速结构化输出。
+ * glm 系不能加该参数（400 InvalidParameter），按模型名前缀区分。
  *
  * <p><b>失败一律抛 {@link AiException}</b>，由 {@code AiService} 捕获后降级规则模板；
  * HTTP 绝不进事务、绝不阻断发布（FR-1003）。
@@ -95,11 +94,9 @@ public class AiClient {
             body.put("messages", List.of(
                     Map.of("role", "system", "content", systemPrompt),
                     Map.of("role", "user", "content", userContent)));
-            // 关思考后 1200 足够「标题 + 描述」；glm 系关不掉，思考 token 计入 max_tokens，需更大
-            body.put("max_tokens", model.startsWith("glm") ? 2000 : 1200);
-            body.put("temperature", 0.6);
+            body.put("max_tokens", model.startsWith("doubao") ? 400 : 1200);
+            body.put("temperature", 0.2);
             if (model.startsWith("doubao")) {
-                // glm 加 thinking 参数直接 400 InvalidParameter，只有 doubao 系可关
                 body.put("thinking", Map.of("type", "disabled"));
             }
 

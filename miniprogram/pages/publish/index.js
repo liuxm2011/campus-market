@@ -2,13 +2,28 @@ const { api, upload, requireLogin, consumeAfterLogin, imgUrl } = require('../../
 const { isSkillCategory } = require('../../utils/wanted-category')
 const app = getApp()
 
-/**
- * 成色下标 → 后端枚举名（ProductEnums.Cond，@NotBlank 契约收枚举名字符串）。
- * chips 顺序 = condLevels 数组顺序 = 枚举 code 1/2/3/4 顺序。
- */
 const COND_LEVEL_NAMES = ['NEW', 'LIKE_NEW', 'LIGHT_USED', 'HEAVY_USED']
-/** 手机号格式（选填，但填了必须合法——与后端 ContactRequest 校验同口径） */
 const PHONE_RE = /^1[3-9]\d{9}$/
+
+function computeContactSummary(contact, hasPhone) {
+  const c = contact || {}
+  const parts = []
+  if ((c.phone || '').trim()) parts.push('手机号')
+  if ((c.wechat || '').trim()) parts.push('微信号')
+  if ((c.qq || '').trim()) parts.push('QQ')
+  if (parts.length) return `已填 ${parts.join(' / ')}`
+  if (hasPhone) return '默认使用已绑定手机号'
+  return '默认使用账号资料 / 可点右侧补充'
+}
+
+function buildPriceHints(minVal, maxVal) {
+  const out = []
+  for (const raw of [minVal, maxVal]) {
+    const num = Math.round(Number(raw))
+    if (Number.isFinite(num) && num > 0 && !out.includes(num)) out.push(num)
+  }
+  return out
+}
 
 function blankForm() {
   return {
@@ -16,21 +31,26 @@ function blankForm() {
     title: '',
     description: '',
     catIndex: -1,
-    condIndex: 2,
+    condIndex: 1,
     deliveryType: 'MEET',
     meetPlace: '',
     contact: { phone: '', wechat: '', qq: '' },
     origPrice: '',
-    price: ''
+    price: '',
+    negotiable: false,
+    showMore: false,
+    showContactEdit: false,
+    aiStatusText: '',
+    aiPriceHints: [],
+    aiRiskLevel: '',
+    aiRiskReason: ''
   }
 }
 
 Page({
   data: {
     ...blankForm(),
-    // 编辑态（已有商品 id 时）
     editId: null,
-    // 从求购详情「我有，去发布」带入
     fromWanted: null,
     formOpen: false,
     loadError: false,
@@ -40,10 +60,13 @@ Page({
     aiSuggesting: false,
     submitting: false,
     loading: false,
-    hasPhone: false
+    hasPhone: false,
+    contactSummary: computeContactSummary({}, false)
   },
 
   onLoad(options = {}) {
+    this._uploadedCache = {}
+    this._aiFilled = { title: false, description: false }
     this.setData({
       editId: options.id || null,
       fromWanted: options.fromWanted || null,
@@ -53,20 +76,21 @@ Page({
   },
 
   onShow() {
-    // 同步自定义 tabBar 选中态（原生 tabBar 换 custom 后必须每页同步）
     if (typeof this.getTabBar === 'function' && this.getTabBar()) {
       this.getTabBar().setData({ selected: 2 })
-      // S7：未读数统一同步
       this.getTabBar().syncUnread()
     }
     const preset = app.globalData.publishPreset
     if (preset) {
       app.globalData.publishPreset = null
+      this._uploadedCache = {}
+      this._aiFilled = { title: false, description: false }
       this.setData({
         ...blankForm(),
         formOpen: true,
         editId: preset.editId || null,
-        fromWanted: preset.fromWanted || null
+        fromWanted: preset.fromWanted || null,
+        contactSummary: computeContactSummary({}, this.data.hasPhone)
       })
       this.bootstrap(preset)
     }
@@ -80,6 +104,10 @@ Page({
   showChooser() {
     if (this.data.submitting) return
     const reset = this.data.editId || this.data.fromWanted ? blankForm() : {}
+    if (this.data.editId || this.data.fromWanted) {
+      this._uploadedCache = {}
+      this._aiFilled = { title: false, description: false }
+    }
     this.setData({ ...reset, formOpen: false, editId: null, fromWanted: null })
   },
 
@@ -112,26 +140,29 @@ Page({
         return api.get(`/products/${editId}`).then(p => {
           if (this._loadSequence !== sequence || this.data.editId !== editId) return
           const editCategories = allCategories.filter(category => !isSkillCategory(category) || String(category.id) === String(p.categoryId))
-          // condLevel 接口回枚举名字符串（NEW/LIKE_NEW/…）；condText / condLevelText 不存在时按枚举名反查中文
           const condName = p.condLevel || ''
           let condIndex = this.data.condLevels.indexOf(p.condText || p.condLevelText || '')
           if (condIndex < 0) condIndex = COND_LEVEL_NAMES.indexOf(condName)
-          // images 是 ImageItem{url,...} 对象数组（ProductVO.ImageItem）——
-          // 统一解包成 url 字符串数组 + 补全域名（U01 契约：后端存相对路径），
-          // 与 choose() 存的本地临时路径同构；展示用完整 URL，提交时 submit() 会剥回相对路径
           const imgs = (p.images || []).map(im => imgUrl(typeof im === 'string' ? im : im.url))
+          const numPrice = Number(p.price)
+          const isNegotiable = !Number.isFinite(numPrice) || numPrice <= 0
+          this._uploadedCache = {}
+          this._aiFilled = { title: false, description: false }
           this.setData({
             images: imgs,
-            title: p.title,
-            description: p.description,
+            title: p.title || '',
+            description: p.description || '',
             categories: editCategories,
             catIndex: editCategories.findIndex(category => String(category.id) === String(p.categoryId)),
             condIndex: Math.max(0, condIndex),
             deliveryType: p.deliveryType || 'MEET',
             meetPlace: p.meetPlace || '',
             origPrice: p.origPrice ? String(p.origPrice) : '',
-            price: String(p.price),
+            price: isNegotiable ? '' : String(p.price),
+            negotiable: isNegotiable,
+            showMore: true,
             contact: { phone: '', wechat: '', qq: '' },
+            contactSummary: computeContactSummary({}, this.data.hasPhone),
             loading: false
           })
           this.loadContactPrefill()
@@ -151,13 +182,18 @@ Page({
     if (!app.globalData.token) return
     api.get('/user/me').then(d => {
       if (!d) return
-      this.setData({ hasPhone: !!d.hasPhone })
+      const hasPhone = !!d.hasPhone
       const c = this.data.contact || {}
       const wechat = d.wechat || ''
       const qq = d.qq || ''
-      if (!c.phone && !c.wechat && !c.qq && (wechat || qq)) {
-        this.setData({ contact: { ...c, wechat, qq } })
-      }
+      const nextContact = (!c.phone && !c.wechat && !c.qq && (wechat || qq))
+        ? { ...c, wechat, qq }
+        : c
+      this.setData({
+        hasPhone,
+        contact: nextContact,
+        contactSummary: computeContactSummary(nextContact, hasPhone)
+      })
     }).catch(() => {})
   },
 
@@ -176,61 +212,144 @@ Page({
 
   choose() {
     if (this.data.images.length >= 9) return
+    const wasEmpty = this.data.images.length === 0
     wx.chooseMedia({
       count: 9 - this.data.images.length,
       mediaType: ['image'],
-      success: r => this.setData({ images: this.data.images.concat(r.tempFiles.map(f => f.tempFilePath)) })
+      success: r => {
+        const added = r.tempFiles.map(f => f.tempFilePath)
+        this.setData({ images: this.data.images.concat(added) })
+        if (wasEmpty && added.length && !this.data.editId && app.globalData.token && (!this.data.aiQuota || this.data.aiQuota.enabled !== false)) {
+          this.runAiSuggest({ auto: true })
+        }
+      }
     })
   },
+
   remove(e) {
     const images = this.data.images.slice()
     images.splice(e.currentTarget.dataset.idx, 1)
-    this.setData({ images })
+    const patch = { images }
+    if (!images.length) {
+      patch.aiStatusText = ''
+      patch.aiPriceHints = []
+      patch.aiRiskLevel = ''
+      patch.aiRiskReason = ''
+    }
+    this.setData(patch)
   },
-  onTitle(e) { this.setData({ title: e.detail.value }) },
-  onDesc(e) { this.setData({ description: e.detail.value }) },
+
+  onTitle(e) {
+    this._aiFilled = { ...(this._aiFilled || {}), title: false }
+    this.setData({ title: e.detail.value })
+  },
+  onDesc(e) {
+    this._aiFilled = { ...(this._aiFilled || {}), description: false }
+    this.setData({ description: e.detail.value })
+  },
   onOrig(e) { this.setData({ origPrice: e.detail.value }) },
-  onPrice(e) { this.setData({ price: e.detail.value }) },
+  onPrice(e) {
+    const val = e.detail.value
+    this.setData({ price: val, negotiable: val ? false : this.data.negotiable })
+  },
+  onToggleNegotiable() {
+    const next = !this.data.negotiable
+    this.setData({ negotiable: next, ...(next ? { price: '' } : {}) })
+  },
+  onPickPriceHint(e) {
+    const p = e.currentTarget.dataset.price
+    if (p) this.setData({ price: String(p), negotiable: false })
+  },
+  toggleMore() { this.setData({ showMore: !this.data.showMore }) },
+  toggleContactEdit() { this.setData({ showContactEdit: !this.data.showContactEdit }) },
   onMeet(e) { this.setData({ meetPlace: e.detail.value }) },
   onCat(e) { this.setData({ catIndex: Number(e.detail.value) }) },
-  // 成色改为胶囊直接点选（设计稿 p13 chiprow，替代原 picker）
   onCondTap(e) { this.setData({ condIndex: Number(e.currentTarget.dataset.idx) }) },
   onDelivery(e) { this.setData({ deliveryType: e.currentTarget.dataset.type }) },
-  onContactPhone(e) { this.setData({ 'contact.phone': e.detail.value }) },
-  onContactWechat(e) { this.setData({ 'contact.wechat': e.detail.value }) },
-  onContactQq(e) { this.setData({ 'contact.qq': e.detail.value }) },
+  onContactPhone(e) {
+    const next = { ...this.data.contact, phone: e.detail.value }
+    this.setData({ 'contact.phone': e.detail.value, contactSummary: computeContactSummary(next, this.data.hasPhone) })
+  },
+  onContactWechat(e) {
+    const next = { ...this.data.contact, wechat: e.detail.value }
+    this.setData({ 'contact.wechat': e.detail.value, contactSummary: computeContactSummary(next, this.data.hasPhone) })
+  },
+  onContactQq(e) {
+    const next = { ...this.data.contact, qq: e.detail.value }
+    this.setData({ 'contact.qq': e.detail.value, contactSummary: computeContactSummary(next, this.data.hasPhone) })
+  },
 
-  /* ---------------- AI 帮写（AI01，失败降级本地模板） ---------------- */
-
-  async onAiSuggest() {
+  onAiSuggest() {
     if (!this.data.images.length) {
-      wx.showToast({ title: '先选 1 张图再让 AI 帮写', icon: 'none' }); return
+      wx.showToast({ title: '先选 1 张图再让 AI 识别', icon: 'none' })
+      return
     }
-    if (this.data.aiSuggesting) return
+    this.runAiSuggest({ auto: false })
+  },
+
+  async runAiSuggest({ auto = false } = {}) {
+    if (!this.data.images.length || this.data.aiSuggesting) return
+    const firstPath = this.data.images[0]
     this.setData({ aiSuggesting: true })
-    wx.showLoading({ title: 'AI 识图中…' })
     try {
-      // 先传首图（AI01 需要图片）
-      const up = await upload(this.data.images[0])
+      this._uploadedCache = this._uploadedCache || {}
+      let uploadedUrl = this._uploadedCache[firstPath]
+      if (!uploadedUrl) {
+        const m = typeof firstPath === 'string' ? firstPath.match(/^(?:https?:\/\/[^/]+)?(\/mk\/upload\/.+)$/) : null
+        if (m) {
+          uploadedUrl = m[1]
+        } else {
+          const up = await upload(firstPath)
+          uploadedUrl = up.url
+          this._uploadedCache[firstPath] = uploadedUrl
+        }
+      }
       const d = await api.post('/ai/publish-suggest', {
-        imageUrl: up.url,
-        categoryId: this.data.catIndex >= 0 ? this.data.categories[this.data.catIndex].id : null,
-        categoryName: this.data.catIndex >= 0 ? this.data.categories[this.data.catIndex].name : '',
+        imageUrl: uploadedUrl,
+        categoryId: this.data.catIndex >= 0 && this.data.categories[this.data.catIndex] ? this.data.categories[this.data.catIndex].id : null,
+        categoryName: this.data.catIndex >= 0 && this.data.categories[this.data.catIndex] ? this.data.categories[this.data.catIndex].name : '',
         titleDraft: this.data.title,
-        condLevel: this.data.condLevels[this.data.condIndex] || '',
+        condLevel: COND_LEVEL_NAMES[this.data.condIndex] || 'LIKE_NEW',
         deliveryType: this.data.deliveryType,
         meetPlace: this.data.meetPlace
       })
-      this.setData({
-        title: d.title || this.data.title,
-        description: d.description || this.data.description
-      })
-      wx.showToast({ title: d.source === 'AI' ? 'AI 已生成' : '已按规则生成', icon: 'none' })
+      const patch = {}
+      this._aiFilled = this._aiFilled || { title: false, description: false }
+      if (d.title && (!auto || !this.data.title.trim() || this._aiFilled.title)) {
+        patch.title = String(d.title).slice(0, 30)
+        this._aiFilled.title = true
+      }
+      if (d.description && (!auto || !this.data.description.trim() || this._aiFilled.description)) {
+        patch.description = String(d.description).slice(0, 500)
+        this._aiFilled.description = true
+      }
+      if (d.categoryId || d.categoryName) {
+        let idx = this.data.categories.findIndex(c => d.categoryId && String(c.id) === String(d.categoryId))
+        if (idx < 0 && d.categoryName) {
+          idx = this.data.categories.findIndex(c => c.name === d.categoryName)
+        }
+        if (idx >= 0) patch.catIndex = idx
+      }
+      if (d.condLevel) {
+        const ci = COND_LEVEL_NAMES.indexOf(d.condLevel)
+        if (ci >= 0) patch.condIndex = ci
+      }
+      patch.aiPriceHints = buildPriceHints(d.priceMin, d.priceMax)
+      patch.aiRiskLevel = d.riskLevel || ''
+      patch.aiRiskReason = d.riskReason || ''
+      patch.aiStatusText = d.source === 'AI' ? 'AI 已帮你填好信息，可直接微调' : '已按模板整理，可直接修改'
+      this.setData(patch)
+      if (!auto) {
+        wx.showToast({ title: d.source === 'AI' ? 'AI 已更新' : '已按规则生成', icon: 'none' })
+      }
     } catch (e) {
-      wx.showToast({ title: e.message || 'AI 帮写失败，可手填', icon: 'none' })
+      if (!auto) {
+        wx.showToast({ title: e.message || 'AI 识别失败，可直接手填', icon: 'none' })
+      } else {
+        this.setData({ aiStatusText: 'AI 暂不可用，直接填写即可发布' })
+      }
     } finally {
       this.setData({ aiSuggesting: false })
-      wx.hideLoading()
     }
   },
 
@@ -239,29 +358,28 @@ Page({
   async submit() {
     if (this._submitting) return
     const { images, title, description, catIndex, categories, price, origPrice,
-            deliveryType, meetPlace, contact } = this.data
-    if (!images.length) { wx.showToast({ title: '至少 1 张图', icon: 'none' }); return }
-    if (!title.trim()) { wx.showToast({ title: '填写标题', icon: 'none' }); return }
-    if (title.trim().length < 2) { wx.showToast({ title: '标题至少 2 个字', icon: 'none' }); return }
-    if (catIndex < 0) { wx.showToast({ title: '选择分类', icon: 'none' }); return }
-    if (!price || Number(price) <= 0) { wx.showToast({ title: '填写售价', icon: 'none' }); return }
-    // 后端契约：描述 10-1000 字（MIN_DESCRIPTION=10）——短描述会被 1001 拒掉，
-    // 必须在提交前拦住并说清，否则用户只看到「发布失败」
-    if ((description || '').trim().length < 10) {
-      wx.showToast({ title: '描述至少 10 个字，介绍下成色和转手原因', icon: 'none', duration: 2500 })
-      return
-    }
-    // 后端契约：面交必填约见地点（deliveryType 默认 MEET，不填直接被拒）
-    if (deliveryType === 'MEET' && !meetPlace.trim()) {
-      wx.showToast({ title: '面交请填写约见地点', icon: 'none' })
+            negotiable, deliveryType, meetPlace, contact } = this.data
+    if (!images.length) { wx.showToast({ title: '至少拍 1 张图', icon: 'none' }); return }
+    const cleanTitle = title.trim()
+    if (!cleanTitle) { wx.showToast({ title: '请填写标题', icon: 'none' }); return }
+    if (cleanTitle.length < 2) { wx.showToast({ title: '标题至少 2 个字', icon: 'none' }); return }
+    if (!negotiable && (!price || !Number.isFinite(Number(price)) || Number(price) <= 0)) {
+      wx.showToast({ title: '请填写售价，或选择面议', icon: 'none' })
       return
     }
 
     const phone = (contact.phone || '').trim()
     const wechat = (contact.wechat || '').trim()
     const qq = (contact.qq || '').trim()
-    if (!phone && !wechat && !qq && !this.data.hasPhone) { wx.showToast({ title: '请至少填写一种联系方式', icon: 'none' }); return }
     if (phone && !PHONE_RE.test(phone)) { wx.showToast({ title: '请填写 11 位手机号', icon: 'none' }); return }
+
+    let resolvedCategoryId = null
+    if (catIndex >= 0 && categories[catIndex]) {
+      resolvedCategoryId = categories[catIndex].id
+    } else if (categories.length) {
+      const otherCat = categories.find(c => /其他/.test(c.name || ''))
+      if (otherCat) resolvedCategoryId = otherCat.id
+    }
 
     this._submitting = true
     try {
@@ -269,34 +387,32 @@ Page({
 
       this.setData({ submitting: true })
       wx.showLoading({ title: '发布中…' })
+      const cache = this._uploadedCache || {}
       const urls = []
       for (const path of images) {
-        // 编辑态回填的已有图是「IMG_BASE + /mk/upload/...」完整 URL → 剥回相对路径原样提交
-        //（后端 isUploadUrl 只认 /mk/upload/ 前缀）。本地临时文件（wxfile://、
-        // 开发者工具的 http://tmp/...）不含 /mk/upload/，照常走上传——
-        // 不能用 ^https?: 判断，否则工具里临时路径被当「已上传」直接提交必被 1001 拒
+        if (cache[path]) { urls.push(cache[path]); continue }
         const m = typeof path === 'string' ? path.match(/^(?:https?:\/\/[^/]+)?(\/mk\/upload\/.+)$/) : null
         if (m) { urls.push(m[1]); continue }
         const d = await upload(path)
+        cache[path] = d.url
         urls.push(d.url)
+      }
+      const contactObj = {
+        ...(phone ? { phone } : {}),
+        ...(wechat ? { wechat } : {}),
+        ...(qq ? { qq } : {})
       }
       const body = {
         images: urls,
-        title: title.trim(),
-        description: description.trim(),
-        categoryId: categories[catIndex].id,
-        // 契约收枚举名字符串（ProductEnums.Cond），不是数字 code
-        condLevel: COND_LEVEL_NAMES[this.data.condIndex] || 'LIGHT_USED',
-        deliveryType,
-        meetPlace: deliveryType === 'MEET' ? meetPlace.trim() : '',
+        title: cleanTitle,
+        description: (description || '').trim(),
+        categoryId: resolvedCategoryId,
+        condLevel: COND_LEVEL_NAMES[this.data.condIndex] || 'LIKE_NEW',
+        deliveryType: deliveryType || 'MEET',
+        meetPlace: deliveryType === 'MEET' ? (meetPlace || '').trim() : '',
         origPrice: origPrice ? Number(origPrice) : null,
-        price: Number(price),
-        // 嵌套契约：contact 三项至少一项（只传填了的，trim 后为空不传）
-        contact: {
-          ...(phone ? { phone } : {}),
-          ...(wechat ? { wechat } : {}),
-          ...(qq ? { qq } : {})
-        }
+        price: negotiable ? 0 : Number(price),
+        ...(Object.keys(contactObj).length ? { contact: contactObj } : {})
       }
       const editId = this.data.editId
       const fromWanted = this.data.fromWanted
@@ -307,7 +423,15 @@ Page({
       }
       wx.hideLoading()
       wx.showToast({ title: editId ? '已保存' : '已发布', icon: 'success' })
-      this.setData({ ...blankForm(), formOpen: false, editId: null, fromWanted: null })
+      this._uploadedCache = {}
+      this._aiFilled = { title: false, description: false }
+      this.setData({
+        ...blankForm(),
+        formOpen: false,
+        editId: null,
+        fromWanted: null,
+        contactSummary: computeContactSummary({}, this.data.hasPhone)
+      })
       setTimeout(() => {
         if (fromWanted) {
           wx.switchTab({ url: '/pages/wanted/index' })
@@ -317,13 +441,11 @@ Page({
       }, 700)
     } catch (e) {
       wx.hideLoading()
-      // v1.3 真用户门槛：后端 1108 = 未绑手机号 → 回登录页补授权，回来自动重提交
       if (e.code === 1108) {
         wx.showToast({ title: '发布前请先完成手机号授权', icon: 'none' })
         setTimeout(() => { requireLogin('submit-publish') }, 600)
         return
       }
-      // v1.3.2 自愈：1007 = token 无学校 → 用本地学校补 A05 换校，成功后自动重提交
       if (e.code === 1007 && app.globalData.school && app.globalData.school.id) {
         try {
           const d = await api.put('/user/school', { schoolId: app.globalData.school.id })
@@ -342,6 +464,5 @@ Page({
       this._submitting = false
       this.setData({ submitting: false })
     }
-  },
-
+  }
 })

@@ -69,14 +69,14 @@
     </view>
 
     <view wx:elif="{{products.length}}" class="result-grid">
-      <view wx:for="{{products}}" wx:key="id" class="result-card" data-id="{{item.id}}" bindtap="goDetail" aria-role="button" aria-label="{{item.title + '，' + item.priceText + '元'}}">
+      <view wx:for="{{products}}" wx:key="id" class="result-card" data-id="{{item.id}}" bindtap="goDetail" aria-role="button" aria-label="{{item.title + '，' + (item.price > 0 ? item.priceText + '元' : '面议')}}">
         <view class="result-cover">
           <image wx:if="{{item.cover}}" class="result-image" src="{{item.cover}}" mode="aspectFill" lazy-load />
           <view wx:else class="mk-icon icon-empty-box result-placeholder"></view>
         </view>
         <view class="result-content">
           <text class="result-name clamp2">{{item.title}}</text>
-          <text class="result-price">¥{{item.priceText}}</text>
+          <text class="result-price">{{item.price > 0 ? '¥' + item.priceText : '面议'}}</text>
           <text wx:if="{{item.metaText}}" class="result-meta">{{item.metaText}}</text>
         </view>
       </view>

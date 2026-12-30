@@ -43,7 +43,11 @@
 - **纯信息撮合（17 页）**：移除 7 个在线交易/结算页（`my-orders`、`my-income`、`order-confirm`、`order-detail`、`pay-result`、`refund-apply`、`upload-proof`）及 `utils/order-route.js`、`utils/transfer-auth.js`；页面路由 SSOT 统一为 `utils/routes.js`，品牌分享卡片统一使用 `utils/share-card.js`。
 - **发布与联系方式自动带入（V11）**：`publish` 与 `publish-wanted` 移除服务费估算与商家收款授权门槛，登录后从 `GET /user/me` 自动带入资料中心微信/QQ，已绑定手机号时支持后端兜底补全。
 - **我的发布（`my-listings`）**：移除「交易中」筛选与「查看订单」，新增「标记已售出（`POST /products/{id}/sold`）」「重新上架」与带品牌封面的 `open-type="share"` 转发，同时保留「闲置 / 需求」双列表与技能分类区分。
-- **小短弓「营地篝火」皮肤与演示模式**：9 页（`home`、`wanted`、`publish`、`publish-wanted`、`profile`、`my-listings`、`favorites`、`messages`、`settings`）保留 `campfire` 主题样式、`assets/campfire/*` 插画、`utils/wanted-category.js`（找物品/找技能）与 `demoMode`；`node tools/check-miniapp-skin.js` 校验通过。
+- **小短弓「营地篝火」皮肤与演示模式**：全部 17 页完成 `campfire` 接入与 4 项底栏收口（「通知」升级为标准二级页），`node tools/check-miniapp-skin.js --theme campfire --complete` 校验通过。
+- **极简发布 V1（2026-12-31，对接 `doubao-seed-2.0-mini` 关思考多模态）**：
+  - 「出闲置」（`pages/publish`）改为照片置顶 + 首图自动调用 `POST /ai/publish-suggest` 预填标题、简短说明、分类、成色与参考价胶囊 + 支持「面议」（提交 `price: 0`）+ 折叠「更多信息」与单行联系方式确认条，首图上传 URL 缓存避免重复上传。
+  - 「找物品 / 找人帮忙」（`pages/publish-wanted`）改为场景胶囊 + 一句话大文本框 + `POST /ai/wanted-parse` 智能整理 + 折叠细节，预算上限可空（显示「预算面议」），未点 AI 也可直接发布。
+  - 全站列表与详情页（`home`、`search`、`product-detail`、`my-listings`、`favorites`、`wanted-detail`）统一适配 `price <= 0` 显示「面议」、空预算显示「预算面议」。
 
 ## 历史记录：收款授权（已于 v2.0 下线）
 

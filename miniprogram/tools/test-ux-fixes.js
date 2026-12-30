@@ -24,8 +24,11 @@ function boot({ token = 'tk-1', explicit = true, school = { id: 1, name: '北京
     setStorageSync: (k, v) => storage.set(k, v),
     removeStorageSync: k => storage.delete(k),
     navigateTo: o => log.navigateTo.push(o.url),
+    redirectTo: o => log.navigateTo.push(o.url),
     switchTab: o => log.switchTab.push(o.url),
     navigateBack: () => {},
+    showLoading: () => {},
+    hideLoading: () => {},
     showToast: o => log.toasts.push(o.title),
     showModal: o => {
       log.modals.push(o)
@@ -275,4 +278,115 @@ test('home/profile/my-listings: 通知走 navigateTo，首页翻页返回保留�
   const listings = loadPage('../pages/my-listings/index')
   listings.onProductDetail({ currentTarget: { dataset: { id: 88 } } })
   assert.equal(log.navigateTo.at(-1), '/pages/product-detail/index?id=88')
+})
+
+test('publish V1: 首图自动 AI 识别预填并缓存上传，面议提交 0 元无需描述与约见地点', async () => {
+  const { log } = boot({
+    respond: (method, path) => {
+      if (path === '/categories') return [{ id: 2, name: '教材' }, { id: 9, name: '其他' }]
+      if (path === '/user/me') return { hasPhone: true, wechat: 'wx_stu' }
+      if (path === '/ai/publish-suggest') {
+        return {
+          title: '同济高数第七版',
+          description: '书页整洁无缺页',
+          categoryId: 2,
+          categoryName: '教材',
+          condLevel: 'LIKE_NEW',
+          priceMin: 12,
+          priceMax: 20,
+          riskLevel: 'SAFE',
+          source: 'AI'
+        }
+      }
+      if (path === '/products' && method === 'POST') return { id: '101' }
+      return {}
+    }
+  })
+
+  let uploadCalls = 0
+  global.wx.uploadFile = o => {
+    uploadCalls++
+    o.success({ data: JSON.stringify({ code: 0, data: { url: '/mk/upload/first.jpg' } }) })
+  }
+  global.wx.chooseMedia = o => o.success({ tempFiles: [{ tempFilePath: 'wxfile://tmp_1.jpg' }] })
+  const origSetTimeout = global.setTimeout
+  global.setTimeout = fn => { fn(); return 0 }
+  try {
+    const p = loadPage('../pages/publish/index')
+    p.onLoad({})
+    await flush()
+    p.openProductForm()
+    p.choose()
+    await flush()
+    await flush()
+
+    assert.equal(uploadCalls, 1)
+    assert.equal(p.data.title, '同济高数第七版')
+    assert.equal(p.data.catIndex, 0)
+    assert.deepEqual(p.data.aiPriceHints, [12, 20])
+
+    p.onToggleNegotiable()
+    p.setData({ description: '', meetPlace: '' })
+    await p.submit()
+
+    assert.equal(uploadCalls, 1)
+    const postReq = log.requests.find(r => r.method === 'POST' && r.path === '/products')
+    assert.ok(postReq)
+    assert.equal(postReq.data.price, 0)
+    assert.equal(postReq.data.description, '')
+    assert.equal(postReq.data.meetPlace, '')
+  } finally {
+    global.setTimeout = origSetTimeout
+  }
+})
+
+test('publish-wanted V1: 一句话 AI 智能整理与空预算面议直接发布', async () => {
+  const { log } = boot({
+    respond: (method, path) => {
+      if (path === '/categories') return [{ id: 2, name: '教材' }, { id: 12, name: 'PPT 排版' }]
+      if (path === '/user/me') return { hasPhone: true }
+      if (path === '/ai/wanted-parse') {
+        return {
+          title: '求剪 1 分钟招新视频',
+          description: '周五前交付，素材已准备好',
+          categoryId: 12,
+          categoryName: 'PPT 排版',
+          budgetMin: null,
+          budgetMax: null,
+          condLevel: null,
+          suggestedKind: 'skill',
+          riskLevel: 'SAFE',
+          source: 'AI'
+        }
+      }
+      if (path === '/wanted' && method === 'POST') return { id: '201' }
+      return {}
+    }
+  })
+
+  const { formatWantedBudget } = require('../utils/wanted-category')
+  assert.equal(formatWantedBudget({ budgetMin: null, budgetMax: null }), '预算面议')
+  assert.equal(formatWantedBudget({ budgetMin: null, budgetMax: 0 }), '预算面议')
+
+  const origSetTimeout = global.setTimeout
+  global.setTimeout = fn => { fn(); return 0 }
+  try {
+    const p = loadPage('../pages/publish-wanted/index')
+    p.onLoad({ kind: 'skill' })
+    await flush()
+    p.onRawText({ detail: { value: '周五前帮剪一条1分钟社团招新视频，素材已准备好' } })
+    await p.onAiParse()
+
+    assert.equal(p.data.kw, '求剪 1 分钟招新视频')
+    assert.equal(p.data.budgetSummary, '预算面议')
+    assert.equal(p.data.catIndex, 0)
+
+    await p.submit()
+    const postReq = log.requests.find(r => r.method === 'POST' && r.path === '/wanted')
+    assert.ok(postReq)
+    assert.equal(postReq.data.title, '求剪 1 分钟招新视频')
+    assert.equal(postReq.data.budgetMax, undefined)
+  } finally {
+    global.setTimeout = origSetTimeout
+  }
 })

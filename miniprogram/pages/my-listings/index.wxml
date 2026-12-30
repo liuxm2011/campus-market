@@ -47,7 +47,7 @@
         <view class="mtitle">{{wanted.title}}</view>
         <view wx:if="{{wanted.description}}" class="wanted-copy clamp2">{{wanted.description}}</view>
         <view class="wanted-post-foot">
-          <text class="wanted-budget">预算 {{wanted.budgetText}}</text>
+          <text class="wanted-budget">{{wanted.budgetText}}</text>
           <text class="wanted-time">{{wanted.timeText}}</text>
         </view>
       </view>
@@ -60,7 +60,7 @@
         <view class="mmain">
           <view class="mtitle">{{item.title}}</view>
           <view class="mrow">
-            <text class="mprice">¥{{item.priceText}}</text>
+            <text class="mprice">{{item.price > 0 ? '¥' + item.priceText : '面议'}}</text>
             <text class="tag {{item.statusCls}}">{{item.statusText}}</text>
           </view>
           <view class="mstat">
@@ -81,7 +81,7 @@
           <view wx:if="{{act === 'SHARE'}}" class="op-btn share-wrap">
             分享
             <button class="share-hit" open-type="share" hover-class="none"
-                  data-id="{{item.id}}" data-title="{{item.title}}" data-price="{{item.priceText}}"
+                  data-id="{{item.id}}" data-title="{{item.title}}" data-price="{{item.price > 0 ? item.priceText : ''}}"
                   data-cover="{{item.cover}}" catchtap="noop"></button>
           </view>
           <view wx:elif="{{act === 'EDIT'}}" class="op-btn" data-id="{{item.id}}" catchtap="onEdit">编辑</view>

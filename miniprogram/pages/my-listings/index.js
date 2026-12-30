@@ -1,7 +1,7 @@
 const { api, requireLogin, imgUrl } = require('../../utils/request')
 const route = require('../../utils/routes')
 const { composeShareImage } = require('../../utils/share-card')
-const { isSkillCategory } = require('../../utils/wanted-category')
+const { isSkillCategory, formatWantedBudget } = require('../../utils/wanted-category')
 const fmt = require('../../utils/fmt')
 const app = getApp()
 
@@ -96,9 +96,7 @@ Page({
         isSkill: isSkillCategory(item.categoryName),
         statusText: item.statusText || WANTED_ST_TEXT[item.status] || '',
         statusCls: WANTED_ST_CLS[item.status] || 'tag-mute',
-        budgetText: item.budgetMin !== null && item.budgetMin !== undefined && item.budgetMin !== item.budgetMax
-          ? `¥${fmt.money(item.budgetMin)}–¥${fmt.money(item.budgetMax)}`
-          : `¥${fmt.money(item.budgetMax)}`,
+        budgetText: formatWantedBudget(item),
         timeText: fmt.timeHuman(item.publishAt)
       }))
       return { ...data, list }
@@ -224,7 +222,7 @@ Page({
     const { id, title, price, cover } = (res && res.target && res.target.dataset) || {}
     if (id) {
       return {
-        title: `${title} ¥${price}`,
+        title: price ? `${title} ¥${price}` : `${title} 面议`,
         path: `${route.ROUTES.product}?id=${id}`,
         imageUrl: cover || '',
         promise: composeShareImage(cover || '').then(u => ({ imageUrl: u }))
