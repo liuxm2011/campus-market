@@ -12,32 +12,31 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 /**
  * 商品码值与状态机。
  *
- * <p>这些映射看着无聊，但 `buyBlockedReason` 一旦漏了某个状态，前端就会把「已售出」的商品
- * 显示成可购买，用户下单时才报 2002——这类问题在真机上很难复现，只能靠穷举所有码值来钉住。
+ * <p>这些映射看着无聊，但 `contactBlockedReason` 一旦漏了某个状态，前端就会把「已售出」的商品
+ * 显示成可联系，用户点开联系方式时才报 2002——这类问题在真机上很难复现，只能靠穷举所有码值来钉住。
  */
 class ProductEnumsTest {
 
     @Test
-    @DisplayName("状态码值 0-5 与库注释一一对应")
+    @DisplayName("状态码值与库注释一一对应（纯信息撮合已移除交易中 2）")
     void statusCodes() {
         assertEquals(0, ProductEnums.Status.ON_SALE.code());
         assertEquals(1, ProductEnums.Status.OFF_SHELF.code());
-        assertEquals(2, ProductEnums.Status.TRADING.code());
         assertEquals(3, ProductEnums.Status.SOLD.code());
         assertEquals(4, ProductEnums.Status.VIOLATED.code());
         assertEquals(5, ProductEnums.Status.DELETED.code());
     }
 
     @Test
-    @DisplayName("只有 ON_SALE 允许下单，其余状态都必须给出原因")
-    void buyBlockedReasonCoversAllStatuses() {
-        assertNull(ProductEnums.Status.ON_SALE.buyBlockedReason());
+    @DisplayName("只有 ON_SALE 允许联系卖家，其余状态都必须给出原因")
+    void contactBlockedReasonCoversAllStatuses() {
+        assertNull(ProductEnums.Status.ON_SALE.contactBlockedReason());
         for (ProductEnums.Status status : ProductEnums.Status.values()) {
             if (status == ProductEnums.Status.ON_SALE) {
                 continue;
             }
-            assertNotNull(status.buyBlockedReason(), status + " 缺少不可购买原因");
-            assertEquals(false, status.buyBlockedReason().isBlank());
+            assertNotNull(status.contactBlockedReason(), status + " 缺少不可联系原因");
+            assertEquals(false, status.contactBlockedReason().isBlank());
         }
     }
 

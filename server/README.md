@@ -6,10 +6,10 @@ JDK 17 + Spring Boot 3.5.16 + MyBatis 3.0.4 + HikariCP + Flyway，模块化单�
 
 | 模块 | 职责 | 依赖 |
 | --- | --- | --- |
-| `cm-common` | 共享内核：`Result` / `ErrorCode` / `PageResult` / `PlatformFeeCalculator` / `BizNoGenerator` | 只有 jackson-annotations，**不依赖 Web** |
-| `cm-app` | 运行体：`module/system`（账号、学校、参数）、`module/market`（商品、求购、提醒、AI）、`module/trade`（订单、支付、退款、结算） | 依赖 `cm-common` |
+| `cm-common` | 共享内核：`Result` / `ErrorCode` / `PageResult` / `MoneyUtil` | 只有 jackson-annotations，**不依赖 Web** |
+| `cm-app` | 运行体：`module/system`（账号、学校、参数）、`module/market`（商品、收藏、上传）、`module/wanted`（求购）、`module/message`（消息/订阅/提醒）、`module/ai`、`module/admin` | 依赖 `cm-common` |
 
-为什么 `cm-common` 不引 Web：金额与错误码是纯函数，任何一层（定时任务、回调处理、批量对账）
+为什么 `cm-common` 不引 Web：金额工具与错误码是纯函数，任何一层（定时任务、消息分发）
 都要用，一旦它依赖 `HttpServletRequest` 就只能在 Web 线程里用了。
 
 ## 本地运行
@@ -55,14 +55,14 @@ Controller 里写：@RequestMapping("/configs")
 
 | 环境 | 行为 |
 | --- | --- |
-| 空库（本地/新环境） | 执行 V1，一次建出 23 表 + 初始数据 |
-| 生产已有库 | `baseline-on-migrate` + `baseline-version=1` → 只写基线记录，跳过 V1 |
+| 空库（本地/新环境） | 执行 V1，一次建出 18 表 + 初始数据 |
+| 生产已有库 | `baseline-on-migrate` + `baseline-version=1` → 只写基线记录，跳过 V1；**再执行 V2~V9**（V9 删除 7 张交易表） |
 | 已迁移过 | 只执行版本号更大的新文件 |
 
 ## 单测原则
 
-**单测不许连库、不许起 Spring 容器**。`PlatformFeeCalculatorTest` 是资金链路的唯一防线，
-它必须能在一秒内跑完，否则没人会在改完代码后跑它。
+**单测不许连库、不许起 Spring 容器**。`MoneyUtilTest` 与错误码/游标/JWT 等纯函数用例必须能在一秒内跑完，
+否则没人会在改完代码后跑它。
 
 ## 运维命令
 

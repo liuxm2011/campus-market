@@ -8,11 +8,10 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      // dev 直连本地起的后端（冒烟脚本同款：18082）；生产走 nginx /mk/api
+      // dev 连本地 docker-compose.local.yml 网关（18082 暴露 /mk/api/）
       '/mk/api': {
         target: 'http://127.0.0.1:18082',
-        changeOrigin: true,
-        rewrite: p => p.replace(/^\/mk/, '')
+        changeOrigin: true
       }
     }
   },

@@ -1,5 +1,5 @@
 const { api } = require('../../utils/request')
-const { ROUTES } = require('../../utils/order-route')
+const { ROUTES } = require('../../utils/routes')
 const { timeHuman } = require('../../utils/fmt')
 const { isSkillCategory, formatWantedBudget } = require('../../utils/wanted-category')
 

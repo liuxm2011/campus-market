@@ -86,11 +86,11 @@ public final class ProductVO {
     /**
      * {@code GET /products/{id}}
      *
-     * @param buyBlockedReason 不可购买原因；{@code null} 表示可以下单。**由服务端判定**，
-     *                         前端只按有无值禁用按钮，不自己判断状态机
-     * @param crossSchool      商品是否属于别的学校（服务端比对 token.schoolId）。
-     *                         前端据此显示「跨校」横幅与切校弹窗（FR-305）
-     * @param isOwner          是否本人发布（决定是否显示「管理」而非「购买」）
+     * @param contactBlockedReason 不可联系卖家的原因；{@code null} 表示可以联系。**由服务端判定**，
+     *                             前端只按有无值禁用按钮，不自己判断状态机
+     * @param crossSchool          商品是否属于别的学校（服务端比对 token.schoolId）。
+     *                             前端据此显示「跨校」横幅与切校弹窗（FR-305）
+     * @param isOwner              是否本人发布（决定是否显示「管理」而非「联系卖家」）
      */
     public record Detail(String id,
                          String title,
@@ -115,7 +115,7 @@ public final class ProductVO {
                          boolean crossSchool,
                          SellerBrief seller,
                          LocalDateTime publishedAt,
-                         String buyBlockedReason) {
+                         String contactBlockedReason) {
     }
 
     // -------------------------------------------------------- 发布 / 维护
@@ -128,7 +128,7 @@ public final class ProductVO {
     public record StatusResult(String status, String statusText) {
     }
 
-    /** {@code GET /products/mine} 的列表项 */
+    /** {@code GET /products/mine} 的列表项。{@code actions} 由服务端算，前端只按字符串渲染按钮 */
     public record MineItem(String id,
                            String title,
                            BigDecimal price,
@@ -137,14 +137,13 @@ public final class ProductVO {
                            String statusText,
                            int viewCount,
                            int favoriteCount,
-                           List<String> actions,
-                           String orderNo) {
+                           List<String> actions) {
     }
 
     /**
      * {@code GET /products/mine}
      *
-     * @param counts 各状态数量，<b>四个键恒定存在</b>（没有的给 0），
+     * @param counts 各状态数量，<b>三个键恒定存在</b>（ON_SALE/OFF_SHELF/SOLD，没有的给 0），
      *               前端 tab 角标不用判空
      */
     public record MineResult(List<MineItem> list,

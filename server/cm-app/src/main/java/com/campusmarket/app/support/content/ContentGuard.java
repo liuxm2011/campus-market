@@ -1,7 +1,9 @@
 package com.campusmarket.app.support.content;
 
+import com.campusmarket.app.module.system.config.ConfigService;
 import com.campusmarket.common.api.ErrorCode;
 import com.campusmarket.common.exception.BizException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -31,8 +33,12 @@ public class ContentGuard {
      * 违禁词表。**只放明确该拦、且几乎不会出现在正常二手交易里**的词。
      *
      * <p>误杀的代价比漏放高：用户被拦一次就去别的平台了。所以「烟」「酒」「刀」这类
-     * 模糊词一个都不放，只放组合明确的。词表变动走代码发版，不做后台可配——
-     * 一旦可配，运营改错一个词就能把全站发布卡死，而且排查时没人会想到是词库问题。
+     * 模糊词一个都不放，只放组合明确的。
+     *
+     * <p><b>后台只能追加，不能删改底线</b>：运营在「参数配置」里维护
+     * {@code mk.product.sensitive.words}，与本表取并集生效；
+     * {@code mk.product.sensitive.enabled=0} 可整体停用扫描。
+     * 内置词表仍写死在代码里，防止运营误删后违规内容直接入库。
      */
     private static final Set<String> BANNED = Set.of(
             // 学术不端
@@ -53,10 +59,30 @@ public class ContentGuard {
             '\u3000', '\u200B', '\u200C', '\u200D', '\uFEFF'
     );
 
+    /** 后台总开关键：0 停用（含内置词表），1/true 启用 */
+    private static final String CFG_ENABLED = "mk.product.sensitive.enabled";
+    /** 后台追加词表键：逗号/顿号/分号/空白分隔 */
+    private static final String CFG_WORDS = "mk.product.sensitive.words";
+
+    private final ConfigService configService;
+
+    @Autowired
+    public ContentGuard(ConfigService configService) {
+        this.configService = configService;
+    }
+
+    /** 单测用：不读 ct_config，只用内置词表 */
+    ContentGuard() {
+        this.configService = null;
+    }
+
     /**
      * 扫描文本，返回命中的违禁词（已去重、保持出现顺序）。空列表表示通过。
      */
     public List<String> scan(String... texts) {
+        if (!enabled()) {
+            return List.of();
+        }
         if (texts == null || texts.length == 0) {
             return List.of();
         }
@@ -72,7 +98,7 @@ public class ContentGuard {
         }
 
         Set<String> hits = new LinkedHashSet<>();
-        for (String word : BANNED) {
+        for (String word : words()) {
             if (normalized.contains(word)) {
                 hits.add(word);
             }
@@ -92,6 +118,30 @@ public class ContentGuard {
             throw BizException.withPayload(ErrorCode.CONTENT_REJECTED,
                     "内容包含违规信息，请修改后重试", java.util.Map.of("words", hits));
         }
+    }
+
+    /** 总开关：未接配置（单测）时默认开启 */
+    private boolean enabled() {
+        return configService == null || configService.getBool(CFG_ENABLED, true);
+    }
+
+    /** 内置词表 ∪ 后台追加词（归一化去重）；追加词少于 2 字忽略，避免单字把全站误杀 */
+    private Set<String> words() {
+        Set<String> words = new LinkedHashSet<>(BANNED);
+        if (configService == null) {
+            return words;
+        }
+        String raw = configService.getString(CFG_WORDS, "");
+        if (raw == null || raw.isBlank()) {
+            return words;
+        }
+        for (String word : raw.split("[，,、;；\\s]+")) {
+            String normalized = normalize(word);
+            if (normalized.length() >= 2) {
+                words.add(normalized);
+            }
+        }
+        return words;
     }
 
     /** 全角转半角 + 去噪 + 小写 */

@@ -2,7 +2,6 @@ package com.campusmarket.app.module.system.config;
 
 import com.campusmarket.common.api.ErrorCode;
 import com.campusmarket.common.exception.BizException;
-import com.campusmarket.common.money.PlatformFeeCalculator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -36,14 +35,11 @@ public class ConfigService {
     /**
      * 启动时必须存在的键。缺一个就不许启动。
      *
-     * <p>只列资金与计费相关的键——这些键缺了会导致**算错钱**，
+     * <p>只列会阻塞核心业务的键：协议版本缺失会让登录无法留痕，
      * 其他展示类键缺了最多是文案不对，不值得阻塞启动。
+     * （纯信息撮合模式已下线资金相关键。）
      */
     private static final Set<String> REQUIRED_KEYS = Set.of(
-            "mk.fee.rate",
-            "mk.fee.min",
-            "mk.order.pay.timeout.minutes",
-            "mk.order.auto.confirm.hours",
             "mk.site.agreement.version"
     );
 
@@ -144,30 +140,13 @@ public class ConfigService {
         return row.getConfigValue();
     }
 
-    // -------------------------------------------------------------- 资金口径
-
-    /** 服务费率，如 0.02。缺键视为 0（免服务费）——宁可少收，不可错收 */
-    public BigDecimal feeRate() {
-        return getDecimal("mk.fee.rate", BigDecimal.ZERO);
-    }
-
-    /** 最低服务费，如 0.50 */
-    public BigDecimal feeMin() {
-        return getDecimal("mk.fee.min", BigDecimal.ZERO);
-    }
-
-    /** 当前配置下的最低可售价（发布/改价/上架/下单四个入口都要比这个值） */
-    public BigDecimal minProductPrice() {
-        return PlatformFeeCalculator.minProductPrice(feeRate(), feeMin());
-    }
-
     // ---------------------------------------------------------- 启动期完整性校验
 
     /**
-     * 开机自检：资金相关键必须存在。
+     * 开机自检：核心键必须存在。
      *
-     * <p>为什么放在启动而不是第一次下单：第一次下单才发现，用户已经看到报错了。
-     * 启动失败 → docker 不会把新版本切上去 → 上一个可用版本继续服务。
+     * <p>为什么放在启动而不是第一次使用：启动失败 → docker 不会把新版本切上去 →
+     * 上一个可用版本继续服务。
      */
     public void validateRequiredKeys() {
         Map<String, SysConfig> all = snapshot();
@@ -176,7 +155,6 @@ public class ConfigService {
             throw new IllegalStateException(
                     "ct_config 缺少必需参数：" + missing + "。请先执行 sql/data.sql（或 sql/migrate/ 下的增量脚本）");
         }
-        log.info("参数自检通过：共 {} 个键，费率={} 最低服务费={} 最低可售价={}",
-                all.size(), feeRate(), feeMin(), minProductPrice());
+        log.info("参数自检通过：共 {} 个键", all.size());
     }
 }

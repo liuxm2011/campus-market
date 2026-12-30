@@ -33,6 +33,7 @@ Page({
     phone: '',
     wechat: '',
     qq: '',
+    hasPhone: false,
     submitting: false
   },
 
@@ -69,11 +70,25 @@ Page({
   },
 
   onShow() {
+    if (app.globalData.token) this.loadContactPrefill()
     // 登录页回来：登录前点了「发布求购」→ 自动继续
     const action = consumeAfterLogin()
     if (action === 'submit-wanted') {
       this.submit()
     }
+  },
+
+  loadContactPrefill() {
+    if (!app.globalData.token) return
+    api.get('/user/me').then(d => {
+      if (!d) return
+      const patch = { hasPhone: !!d.hasPhone }
+      if (!this.data.phone && !this.data.wechat && !this.data.qq) {
+        if (d.wechat) patch.wechat = d.wechat
+        if (d.qq) patch.qq = d.qq
+      }
+      this.setData(patch)
+    }).catch(() => {})
   },
 
   onKw(e) { this.setData({ kw: e.detail.value }) },
@@ -105,7 +120,7 @@ Page({
     if (budgetMin && Number(budgetMin) > Number(budgetMax)) { wx.showToast({ title: '预算下限不能高于上限', icon: 'none' }); return }
     // 联系方式：至少一项；手机号选填但填了必须合法（与后端 normalizePhone 同口径）
     const hasPhone = !!phone.trim()
-    if (!hasPhone && !wechat.trim() && !qq.trim()) { wx.showToast({ title: '请至少留一种联系方式', icon: 'none' }); return }
+    if (!hasPhone && !wechat.trim() && !qq.trim() && !this.data.hasPhone) { wx.showToast({ title: '请至少留一种联系方式', icon: 'none' }); return }
     if (hasPhone && !PHONE_RE.test(phone.trim())) { wx.showToast({ title: '请填写 11 位手机号', icon: 'none' }); return }
 
     this._submitting = true

@@ -31,8 +31,12 @@ public final class UserVO {
      *
      * <p>{@code id} 用 {@code Long} → 序列化成字符串（BIGINT 主键，JS 精度不足）；
      * {@code soldCount} 用 {@code int} → 序列化成数字。
+     *
+     * @param wechat v1.7 资料中心微信号（本人可见，发布商品自动带入）
+     * @param qq     v1.7 资料中心 QQ 号
      */
     public record Profile(Long id, String nickname, String avatar, String phoneTail,
+                          String wechat, String qq,
                           SchoolVO.Brief school, boolean hasPhone,
                           LocalDateTime createdAt, int soldCount) {
     }
@@ -64,9 +68,11 @@ public final class UserVO {
 
     /**
      * 我的主页四格数据（P16 overview）。
-     * onSale=在售商品数，bought=买入单数，sold=卖出单数，favorites=收藏数。
+     * onSale=在售商品数，sold=已售出商品数，favorites=收藏数，wanted=进行中的求购数。
+     * bought 恒为 0，仅为兼容未升级的旧版小程序保留。
      * 计数字段用 int（Jackson 全局 Long→String，计数必须保持数字）。
      */
-    public record Overview(int onSaleCount, int boughtCount, int soldCount, int favoriteCount) {
+    public record Overview(int onSaleCount, int boughtCount, int soldCount, int favoriteCount,
+                           int wantedCount) {
     }
 }

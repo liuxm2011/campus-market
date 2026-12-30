@@ -47,21 +47,6 @@
         <text class="account-row-arrow">›</text>
       </button>
     </view>
-
-    <view class="account-heading account-section">交易记录</view>
-    <view class="account-card profile-group">
-      <button class="account-row" bindtap="goOrders">
-        <view class="profile-icon-badge"><view class="mk-icon icon-box profile-icon"></view></view>
-        <text class="account-row-copy">我的订单</text>
-        <text class="account-row-arrow">›</text>
-      </button>
-      <button class="account-row" bindtap="goIncome">
-        <view class="profile-icon-badge clay-badge"><view class="mk-icon icon-wallet profile-icon"></view></view>
-        <text class="account-row-copy">查看结算</text>
-        <text wx:if="{{income}}" class="account-row-value">待结算 ¥{{income.pendingText}}</text>
-        <text class="account-row-arrow">›</text>
-      </button>
-    </view>
   </block>
   <view wx:else class="profile-login-area">
     <button class="account-button account-primary" bindtap="onAvatarTap">登录小短弓</button>

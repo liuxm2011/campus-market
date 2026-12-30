@@ -38,7 +38,14 @@
 - 昵称由 `/auth/login` 的 `user.nickname` 与 `/user/me` 的 `nickname` 下发，前端各页直接展示，无需额外请求或交互。
 - 用户仍可通过 `PUT /user/profile` 自定义昵称（2-20 字，空值回落「校园用户」）；服务端只在「昵称为空」时随机生成，不会覆盖用户已设置的名字。
 
-## 收款授权（免确认收款，2026-10-27）
+## 纯信息撮合 v2.0 与小短弓皮肤合流（2026-12-30）
+
+- **纯信息撮合（17 页）**：移除 7 个在线交易/结算页（`my-orders`、`my-income`、`order-confirm`、`order-detail`、`pay-result`、`refund-apply`、`upload-proof`）及 `utils/order-route.js`、`utils/transfer-auth.js`；页面路由 SSOT 统一为 `utils/routes.js`，品牌分享卡片统一使用 `utils/share-card.js`。
+- **发布与联系方式自动带入（V11）**：`publish` 与 `publish-wanted` 移除服务费估算与商家收款授权门槛，登录后从 `GET /user/me` 自动带入资料中心微信/QQ，已绑定手机号时支持后端兜底补全。
+- **我的发布（`my-listings`）**：移除「交易中」筛选与「查看订单」，新增「标记已售出（`POST /products/{id}/sold`）」「重新上架」与带品牌封面的 `open-type="share"` 转发，同时保留「闲置 / 需求」双列表与技能分类区分。
+- **小短弓「营地篝火」皮肤与演示模式**：9 页（`home`、`wanted`、`publish`、`publish-wanted`、`profile`、`my-listings`、`favorites`、`messages`、`settings`）保留 `campfire` 主题样式、`assets/campfire/*` 插画、`utils/wanted-category.js`（找物品/找技能）与 `demoMode`；`node tools/check-miniapp-skin.js` 校验通过。
+
+## 历史记录：收款授权（已于 v2.0 下线）
 
 - 背景：迁移 MagicSenior 的微信商家支付方案后，卖家**必须先授权「免确认收款」**，成交后的货款才能直接进微信零钱；未授权时走「需收款人确认」兜底（每笔手动确认，24h 不确认微信关单退款）。
 - 新增工具 `utils/transfer-auth.js`（TA01~TA03）：

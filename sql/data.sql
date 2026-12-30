@@ -1382,20 +1382,20 @@ INSERT IGNORE INTO `ct_school` (`name`, `short_name`, `province`, `city`, `pinyi
 ('塔里木理工学院', '', '新疆', '阿拉尔', 'talimuligongxueyuan', 14410, 0, 0),
 ('新疆理工职业大学', '', '新疆', '喀什地区', 'xinjiangligongzhiyedaxue', 14420, 0, 0);
 
--- 2. 分类（一级，10 个；icon 用语义标识，前端映射图标）
+-- 2. 分类（一级，8 个；icon 用语义标识，前端映射图标）
+--    2026-11-17 调整为校园服务导向：新增 生活服务/跑腿/宿舍好物，
+--    停用 教材/考研/服饰/运动/乐器（存量商品迁移至 图书/其他）
 -- ---------------------------------------------------------------------
 
 INSERT IGNORE INTO `ct_category` (`parent_id`, `name`, `icon`, `sort`, `status`) VALUES
-(0, '数码',   'device',    10, 0),
-(0, '教材',   'book',      20, 0),
-(0, '考研',   'exam',      30, 0),
-(0, '图书',   'library',   40, 0),
-(0, '生活',   'home',      50, 0),
-(0, '服饰',   'shirt',     60, 0),
-(0, '运动',   'sport',     70, 0),
-(0, '乐器',   'music',     80, 0),
-(0, '美妆',   'beauty',    90, 0),
-(0, '其他',   'more',     100, 0);
+(0, '服务',   'service',  10, 0),
+(0, '跑腿',   'run',      20, 0),
+(0, '数码',   'device',   30, 0),
+(0, '图书',   'library',  40, 0),
+(0, '生活',   'home',     50, 0),
+(0, '美妆',   'beauty',   60, 0),
+(0, '宿舍好物', 'dorm',    70, 0),
+(0, '其他',   'more',     80, 0);
 
 -- ---------------------------------------------------------------------
 -- 3. 角色（4 个，权限码数组由后端鉴权注解解析）
@@ -1403,9 +1403,9 @@ INSERT IGNORE INTO `ct_category` (`parent_id`, `name`, `icon`, `sort`, `status`)
 
 INSERT IGNORE INTO `ct_role` (`code`, `name`, `perm_json`, `status`) VALUES
 ('SUPER_ADMIN',  '超级管理员', JSON_ARRAY('*'), 0),
-('SCHOOL_ADMIN', '校级管理员', JSON_ARRAY('dashboard:view','product:*','order:view','wanted:*','refund:view'), 0),
-('CS',           '客服',       JSON_ARRAY('dashboard:view','product:view','order:view','refund:arbitrate','message:send'), 0),
-('FINANCE',      '财务',       JSON_ARRAY('dashboard:view','order:view','refund:execute','settlement:*','report:view'), 0);
+('SCHOOL_ADMIN', '校级管理员', JSON_ARRAY('dashboard:view','product:*','wanted:*'), 0),
+('CS',           '客服',       JSON_ARRAY('dashboard:view','product:view','message:send'), 0),
+('FINANCE',      '财务',       JSON_ARRAY('dashboard:view','report:view'), 0);
 
 -- ---------------------------------------------------------------------
 -- 4. 管理员
@@ -1424,30 +1424,20 @@ FROM `ct_role` r WHERE r.code = 'SUPER_ADMIN';
 -- ---------------------------------------------------------------------
 
 INSERT INTO `ct_config` (`config_key`, `config_value`, `value_type`, `remark`) VALUES
--- 费用（BR-02）
-('mk.fee.rate',                        '0.02',      'DECIMAL', '平台服务费率，≤0 表示免服务费'),
-('mk.fee.min',                         '0.50',      'DECIMAL', '最低服务费（元），费率>0 时才生效'),
-('mk.fee.buyer.visible',               '0',         'INT',     '买家订单页是否展示服务费明细：0隐藏（只显示实付=标价）/1展示（标注由卖家承担）'),
--- 订单时序（FR-403 / FR-405 / FR-409）
-('mk.order.pay.timeout.minutes',       '30',        'INT',     '订单支付超时（分钟），超时自动关单'),
-('mk.order.auto.confirm.hours',        '72',        'INT',     '卖家交付后自动确认收货（小时）'),
-('mk.order.scan.interval.seconds',     '60',        'INT',     '超时关单/自动确认扫描间隔（秒）'),
--- 退款（FR-412 ~ FR-414）
-('mk.refund.handle.hours',             '48',        'INT',     '卖家处理退款时限（小时），超时自动同意'),
-('mk.refund.arbitrate.hours',          '24',        'INT',     '客服仲裁时限（小时），超时提醒升级'),
--- 结算（FR-410 / FR-411）
-('mk.settle.retry.intervals',          '600,3600,21600', 'STRING', '转账失败重试间隔（秒），最多 3 次'),
-('mk.settle.max.retry',                '3',         'INT',     '转账最大重试次数，超过转人工'),
-('mk.settle.bill.expire.hours',        '24',        'INT',     '微信转账单有效期（小时），过期需重新发起'),
 -- 发布（FR-201 / FR-202）
 ('mk.product.max.images',              '9',         'INT',     '商品图片上限（张）'),
 ('mk.product.image.max.mb',            '5',         'INT',     '单图大小上限（MB），前端压缩至宽 1080px'),
 ('mk.product.daily.limit',             '10',        'INT',     '单用户每日发布上限（条）'),
-('mk.product.contact.daily.limit',     '20',        'INT',     '单用户每日查看商品联系方式上限（次）'),
+-- 联系方式查看（双维度：全局总额 + 单联系人；2026-11-13 v1.9 放宽）
+('mk.product.contact.daily.limit',     '200',       'INT',     '单用户每日查看商品联系方式上限（次），全局总额度'),
+('mk.product.contact.per.seller.daily.limit',   '100', 'INT',  '单用户每日查看同一卖家联系方式上限（次）'),
+('mk.product.sensitive.enabled',       '1',         'BOOL',    '发布机审总开关（1 开启 / 0 停用）；停用后内置词表与追加词均不扫描'),
+('mk.product.sensitive.words',         '',          'STRING',  '后台追加敏感词，逗号/顿号/分号/换行分隔；少于 2 字的词自动忽略'),
 -- 求购（FR-801 ~ FR-804）
 ('mk.wanted.max.active',               '5',         'INT',     '单用户同时有效求购上限（条）'),
 ('mk.wanted.expire.days',              '15',        'INT',     '求购有效期（天）'),
-('mk.wanted.contact.daily.limit',      '10',        'INT',     '单用户每日查看求购联系方式上限（次）'),
+('mk.wanted.contact.daily.limit',      '200',       'INT',     '单用户每日查看求购联系方式上限（次），全局总额度'),
+('mk.wanted.contact.per.publisher.daily.limit', '100', 'INT',  '单用户每日查看同一求购发布者联系方式上限（次）'),
 -- 提醒（FR-901 ~ FR-904）
 ('mk.alert.daily.limit',               '3',         'INT',     '单用户每日订阅消息推送上限（条）'),
 ('mk.alert.quiet.start',               '22:00',     'STRING',  '免打扰开始时间，顺延至次日 08:30 合并发送'),
@@ -1485,7 +1475,7 @@ ON DUPLICATE KEY UPDATE
 -- 执行后自检（人工核对，不写入数据）：
 --   SELECT COUNT(*) FROM ct_school;         -- 期望 1365
 --   SELECT COUNT(*) FROM ct_category;       -- 期望 10
---   SELECT COUNT(*) FROM ct_config;         -- 期望 42
+--   SELECT COUNT(*) FROM ct_config;       -- 期望 44
 --   SELECT COUNT(*) FROM ct_role;           -- 期望 4
 --   SELECT COUNT(*) FROM ct_admin;          -- 期望 1
 --   最低可售价（费率 2%、最低服务费 0.50）：0.60 元 → 服务费 0.50，卖家实收 0.10

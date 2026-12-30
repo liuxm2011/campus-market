@@ -1,7 +1,5 @@
 const { api, upload, requireLogin, consumeAfterLogin, imgUrl } = require('../../utils/request')
-const { ensureAuthorized } = require('../../utils/transfer-auth')
 const { isSkillCategory } = require('../../utils/wanted-category')
-const fmt = require('../../utils/fmt')
 const app = getApp()
 
 /**
@@ -23,9 +21,7 @@ function blankForm() {
     meetPlace: '',
     contact: { phone: '', wechat: '', qq: '' },
     origPrice: '',
-    price: '',
-    settleText: '0.00',
-    feeText: ''
+    price: ''
   }
 }
 
@@ -40,13 +36,11 @@ Page({
     loadError: false,
     categories: [],
     condLevels: ['全新', '几乎全新', '轻微使用', '明显使用'],
-    // 结算条（§10.1：发布页必须给「买家实付 / 你到手」）
-    feeRate: 0.02,
-    feeMin: 0.5,
     aiQuota: null,
     aiSuggesting: false,
     submitting: false,
-    loading: false
+    loading: false,
+    hasPhone: false
   },
 
   onLoad(options = {}) {
@@ -75,6 +69,10 @@ Page({
         fromWanted: preset.fromWanted || null
       })
       this.bootstrap(preset)
+    }
+    if (app.globalData.token) {
+      this.loadQuota()
+      this.loadContactPrefill()
     }
     if (consumeAfterLogin() === 'submit-publish' && this.data.formOpen) this.submit()
   },
@@ -114,9 +112,9 @@ Page({
         return api.get(`/products/${editId}`).then(p => {
           if (this._loadSequence !== sequence || this.data.editId !== editId) return
           const editCategories = allCategories.filter(category => !isSkillCategory(category) || String(category.id) === String(p.categoryId))
-          // condLevel 接口回枚举名字符串（NEW/LIKE_NEW/…）；condLevelText 不存在时按枚举名反查中文
+          // condLevel 接口回枚举名字符串（NEW/LIKE_NEW/…）；condText / condLevelText 不存在时按枚举名反查中文
           const condName = p.condLevel || ''
-          let condIndex = this.data.condLevels.indexOf(p.condLevelText || '')
+          let condIndex = this.data.condLevels.indexOf(p.condText || p.condLevelText || '')
           if (condIndex < 0) condIndex = COND_LEVEL_NAMES.indexOf(condName)
           // images 是 ImageItem{url,...} 对象数组（ProductVO.ImageItem）——
           // 统一解包成 url 字符串数组 + 补全域名（U01 契约：后端存相对路径），
@@ -133,24 +131,45 @@ Page({
             meetPlace: p.meetPlace || '',
             origPrice: p.origPrice ? String(p.origPrice) : '',
             price: String(p.price),
-            // 编辑态联系方式留空：详情接口不回显密文联系方式（属隐私字段，仅查看接口解密），
-            // 无法回填；后端校验「至少一项」，用户不改则需重填一项
             contact: { phone: '', wechat: '', qq: '' },
             loading: false
           })
-          this.calcSettle()
+          this.loadContactPrefill()
         })
       }
       if (app.globalData.token) {
-        return api.get('/ai/quota').then(q => {
-          if (this._loadSequence === sequence) this.setData({ aiQuota: q })
-        }).catch(() => {})
+        this.loadQuota()
       }
     }).catch(e => {
       if (this._loadSequence !== sequence) return
       this.setData({ loading: false, loadError: true })
       wx.showToast({ title: e.message || '加载失败', icon: 'none' })
     })
+  },
+
+  loadContactPrefill() {
+    if (!app.globalData.token) return
+    api.get('/user/me').then(d => {
+      if (!d) return
+      this.setData({ hasPhone: !!d.hasPhone })
+      const c = this.data.contact || {}
+      const wechat = d.wechat || ''
+      const qq = d.qq || ''
+      if (!c.phone && !c.wechat && !c.qq && (wechat || qq)) {
+        this.setData({ contact: { ...c, wechat, qq } })
+      }
+    }).catch(() => {})
+  },
+
+  loadQuota() {
+    if (!app.globalData.token || this.data.aiQuota || this._quotaLoading) return
+    this._quotaLoading = true
+    api.get('/ai/quota')
+      .then(q => {
+        this._quotaLoading = false
+        this.setData({ aiQuota: q })
+      })
+      .catch(() => { this._quotaLoading = false })
   },
 
   /* ---------------- 表单交互 ---------------- */
@@ -171,10 +190,7 @@ Page({
   onTitle(e) { this.setData({ title: e.detail.value }) },
   onDesc(e) { this.setData({ description: e.detail.value }) },
   onOrig(e) { this.setData({ origPrice: e.detail.value }) },
-  onPrice(e) {
-    this.setData({ price: e.detail.value })
-    this.calcSettle()
-  },
+  onPrice(e) { this.setData({ price: e.detail.value }) },
   onMeet(e) { this.setData({ meetPlace: e.detail.value }) },
   onCat(e) { this.setData({ catIndex: Number(e.detail.value) }) },
   // 成色改为胶囊直接点选（设计稿 p13 chiprow，替代原 picker）
@@ -184,17 +200,6 @@ Page({
   onContactWechat(e) { this.setData({ 'contact.wechat': e.detail.value }) },
   onContactQq(e) { this.setData({ 'contact.qq': e.detail.value }) },
 
-  /** 结算条：服务费 2%（最低 0.5，后端 PlatformFeeCalculator 口径前端只算下限展示） */
-  calcSettle() {
-    const price = Number(this.data.price)
-    if (!price || price <= 0) {
-      this.setData({ settleText: '0.00', feeText: '' })
-      return
-    }
-    const fee = Math.max(price * this.data.feeRate, this.data.feeMin)
-    this.setData({ settleText: fmt.money(Math.max(price - fee, 0.01)), feeText: fmt.money(fee) })
-  },
-
   /* ---------------- AI 帮写（AI01，失败降级本地模板） ---------------- */
 
   async onAiSuggest() {
@@ -203,7 +208,7 @@ Page({
     }
     if (this.data.aiSuggesting) return
     this.setData({ aiSuggesting: true })
-    wx.showLoading({ title: 'AI 思考中…' })
+    wx.showLoading({ title: 'AI 识图中…' })
     try {
       // 先传首图（AI01 需要图片）
       const up = await upload(this.data.images[0])
@@ -211,7 +216,10 @@ Page({
         imageUrl: up.url,
         categoryId: this.data.catIndex >= 0 ? this.data.categories[this.data.catIndex].id : null,
         categoryName: this.data.catIndex >= 0 ? this.data.categories[this.data.catIndex].name : '',
-        titleDraft: this.data.title
+        titleDraft: this.data.title,
+        condLevel: this.data.condLevels[this.data.condIndex] || '',
+        deliveryType: this.data.deliveryType,
+        meetPlace: this.data.meetPlace
       })
       this.setData({
         title: d.title || this.data.title,
@@ -249,24 +257,15 @@ Page({
       return
     }
 
-    // 联系方式契约（ContactRequest）：三项至少填一项；手机号选填但填了必须 11 位合法
     const phone = (contact.phone || '').trim()
     const wechat = (contact.wechat || '').trim()
     const qq = (contact.qq || '').trim()
-    if (!phone && !wechat && !qq) { wx.showToast({ title: '请至少填写一种联系方式', icon: 'none' }); return }
+    if (!phone && !wechat && !qq && !this.data.hasPhone) { wx.showToast({ title: '请至少填写一种联系方式', icon: 'none' }); return }
     if (phone && !PHONE_RE.test(phone)) { wx.showToast({ title: '请填写 11 位手机号', icon: 'none' }); return }
 
     this._submitting = true
     try {
       if (!(await requireLogin('submit-publish'))) return
-      // 新商品依然沿用已有收款授权规则。
-      if (!this.data.editId) {
-        const authorized = await ensureAuthorized()
-        if (!authorized) {
-          wx.showToast({ title: '完成收款授权后才能发布', icon: 'none', duration: 2500 })
-          return
-        }
-      }
 
       this.setData({ submitting: true })
       wx.showLoading({ title: '发布中…' })
@@ -322,11 +321,6 @@ Page({
       if (e.code === 1108) {
         wx.showToast({ title: '发布前请先完成手机号授权', icon: 'none' })
         setTimeout(() => { requireLogin('submit-publish') }, 600)
-        return
-      }
-      // 3402：后端收款授权强门槛未通过（授权被撤销/并发入口绕过），提示后由用户重试
-      if (e.code === 3402) {
-        wx.showToast({ title: '请先完成收款授权', icon: 'none' })
         return
       }
       // v1.3.2 自愈：1007 = token 无学校 → 用本地学校补 A05 换校，成功后自动重提交

@@ -10,9 +10,9 @@
   <view class="account-card login-card">
     <block wx:if="{{!needPhone}}">
       <view class="account-heading">{{demoMode ? '体验演示账号' : '登录小短弓'}}</view>
-      <view class="account-note">{{demoMode ? '使用模拟数据逛逛校园。' : '登录后可以发布、收藏和查看订单。'}}</view>
+      <view class="account-note">{{demoMode ? '使用模拟数据逛逛校园。' : '登录后可以联系同学、发布内容、查看收藏。'}}</view>
       <button class="account-button account-primary login-main" bindtap="onLogin" loading="{{logging}}" disabled="{{logging}}">
-        {{demoMode ? '进入演示' : '微信登录'}}
+        {{demoMode ? '进入演示' : '一键登录'}}
       </button>
       <button class="account-button login-cancel" bindtap="onCancel">先逛逛</button>
     </block>
@@ -24,5 +24,14 @@
     </block>
   </view>
 
-  <view wx:if="{{!demoMode}}" class="login-agreement">登录即代表同意<text class="login-legal-link" catchtap="goAgreement">《用户协议》</text>和<text class="login-legal-link" catchtap="goAgreement">《隐私政策》</text></view>
+  <view wx:if="{{!demoMode}}" class="login-agreement">
+    <checkbox-group bindchange="onAgreeChange" class="agree-wrap">
+      <label class="agree-label">
+        <checkbox class="agree-box" checked="{{agreed}}" color="#3636D8" />
+        <view class="agree-text">
+          我已阅读并同意<text class="login-legal-link" catchtap="goAgreement">《用户协议》</text>和<text class="login-legal-link" catchtap="goAgreement">《隐私政策》</text>
+        </view>
+      </label>
+    </checkbox-group>
+  </view>
 </view>

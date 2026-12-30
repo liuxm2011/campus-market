@@ -12,7 +12,7 @@
  *
  * 检查三类引用：
  *   - `fmt.<name>(`      → utils/fmt.js 的 module.exports
- *   - `route.<name>`     → utils/order-route.js 的 module.exports
+ *   - `route.<name>`     → utils/routes.js 的 module.exports
  *   - `getTabBar().<name>(` → custom-tab-bar/index.js 的方法定义
  *
  * 用法（在 miniprogram/ 下）：node tools/check-cross-refs.js
@@ -45,7 +45,7 @@ function walk(dir, out) {
 }
 
 const fmtFile = path.join(ROOT, 'utils', 'fmt.js')
-const routeFile = path.join(ROOT, 'utils', 'order-route.js')
+const routeFile = path.join(ROOT, 'utils', 'routes.js')
 const tabBarFile = path.join(ROOT, 'custom-tab-bar', 'index.js')
 
 const fmtExports = fs.existsSync(fmtFile) ? exportedNames(fmtFile) : new Set()
@@ -75,7 +75,7 @@ for (const file of files) {
     const name = m[1]
     checked++
     if (!routeExports.has(name)) {
-      errors.push(`${where}: 引用了 route.${name}，但 utils/order-route.js 未导出（当前导出: ${[...routeExports].join(', ') || '无'}）`)
+      errors.push(`${where}: 引用了 route.${name}，但 utils/routes.js 未导出（当前导出: ${[...routeExports].join(', ') || '无'}）`)
     }
   }
 

@@ -1,18 +1,15 @@
 import {
-  categories, demoContact, demoOrders, demoSettlements, demoUserId, makeProduct, makeWanted,
+  categories, demoContact, demoUserId, makeProduct, makeWanted,
   newFixtures, productLabels, profile, schools, wantedLabels
 } from './fixtures.mjs'
 
 const tokenPrefix = 'xiaoduangong-demo-'
 const publicConfig = {
   contactPhone: '', contactEmail: '', agreementVersion: 'v1.0', agreementUrl: '', privacyUrl: '',
-  aiEnabled: true, feeVisibleToBuyer: false, payTimeoutMinutes: 15, autoConfirmHours: 72, wantedExpireDays: 15
+  aiEnabled: true, wantedExpireDays: 15
 }
-const readonly = '演示订单只用于预览。真实支付、结算和售后操作未执行。'
 const demo = newFixtures()
 const { products, wanted, favorites, notices, subscriptions } = demo
-const orders = demoOrders(products)
-const settlements = demoSettlements(orders)
 let sequence = 2000
 
 function fail(message, code = 1001, status = 400) {
@@ -134,7 +131,12 @@ export function resolveDemoRequest(method, path, query, authorization, body = {}
       const mine = products.filter(p => p.seller.id === demoUserId)
       const counts = Object.fromEntries(Object.keys(productLabels).map(s => [s, mine.filter(p => p.status === s).length]))
       const list = mine.filter(p => !query.status || p.status === query.status).map(p => ({
-        ...p, actions: p.status === 'ON_SALE' ? ['EDIT', 'OFF_SHELF', 'DELETE', 'SHARE'] : ['EDIT', 'ON_SHELF', 'DELETE']
+        ...p,
+        actions: p.status === 'ON_SALE'
+          ? ['EDIT', 'OFF_SHELF', 'MARK_SOLD', 'DELETE', 'SHARE']
+          : p.status === 'SOLD'
+            ? ['RELIST', 'DELETE']
+            : ['EDIT', 'ON_SHELF', 'DELETE']
       }))
       return { ...page(list, query), counts }
     }
@@ -160,37 +162,16 @@ export function resolveDemoRequest(method, path, query, authorization, body = {}
     if (path === '/user/me') return profile(school)
     if (path === '/user/overview') return {
       onSaleCount: products.filter(p => p.seller.id === demoUserId && p.status === 'ON_SALE').length,
-      boughtCount: orders.filter(o => o.role === 'BUY').length, soldCount: orders.filter(o => o.role === 'SELL').length,
-      favoriteCount: favorites.size
+      soldCount: products.filter(p => p.seller.id === demoUserId && p.status === 'SOLD').length,
+      favoriteCount: favorites.size,
+      wantedCount: wanted.filter(w => w.isMine && w.status === 'ACTIVE').length
     }
     if (path === '/messages') return page(notices.filter(n => !query.type || n.type === query.type), query)
     if (path === '/messages/unread-count') return unread()
     if (path === '/subscriptions') return subscriptions
-    if (path === '/transfer-auth/status') return { status: 0, enabled: false, authorized: false }
-    if (path === '/ai/quota') return { limit: 6, used: 1, remain: 5 }
-    if (path === '/orders/confirm-info') {
-      const product = requireData(products.find(p => p.id === query.productId))
-      return { product, defaultContact: { name: '小弓同学', phone: '' }, deliveryType: product.deliveryType, meetPlace: product.meetPlace, payExpireMinutes: 15, totalAmount: product.price }
-    }
-    if (path === '/orders') {
-      return page(orders.filter(o => (!query.role || o.role === query.role) && (!query.status || o.tradeStatus === query.status))
-        .map(o => ({ ...o, productId: o.product.id, title: o.product.title, cover: o.product.cover })), query)
-    }
-    const order = /^\/orders\/([A-Z0-9]+)(\/(?:pay-status|refunds\/latest))?$/.exec(path)
-    if (order) {
-      const row = requireData(orders.find(o => o.orderNo === order[1]))
-      if (order[2] === '/pay-status') return { paid: !['WAIT_PAY', 'REFUNDING'].includes(row.tradeStatus), tradeStatus: row.tradeStatus }
-      if (order[2] === '/refunds/latest') return row.refund
-      return row
-    }
-    if (path === '/settlements') return page(settlements.filter(s => !query.status || s.status === query.status), query)
-    if (path === '/settlements/summary') return {
-      totalArrived: settlements[0].amount, pendingAmount: settlements[1].amount, waitConfirmCount: 0, needSetupReceive: false
-    }
+    if (path === '/ai/quota') return { enabled: true, dailyLimit: 6, used: 1, remainToday: 5 }
+    if (path === '/product-messages' || /^\/products\/\d+\/messages$/.test(path)) return { list: [], nextCursor: null, hasMore: false }
     fail('这个页面场景还没有演示数据', 1004, 404)
-  }
-  if (path.startsWith('/orders') || path.startsWith('/refunds') || path.startsWith('/settlements') || path.startsWith('/transfer-auth')) {
-    fail(readonly)
   }
   if (method === 'POST' && path === '/auth/login') {
     const me = profile(school)
@@ -205,7 +186,7 @@ export function resolveDemoRequest(method, path, query, authorization, body = {}
     return { title: '闲置好物，支持校内面交', description: '功能正常，有正常使用痕迹。欢迎先看实物再决定。', source: 'RULE' }
   }
   if (method === 'POST' && path === '/products') return saveProduct(body, school)
-  const product = /^\/products\/(\d+)(?:\/(favorite|on-shelf|off-shelf|share))?$/.exec(path)
+  const product = /^\/products\/(\d+)(?:\/(favorite|on-shelf|off-shelf|sold|share))?$/.exec(path)
   if (product) {
     const item = requireData(products.find(p => p.id === product[1]))
     const action = product[2]
@@ -221,8 +202,8 @@ export function resolveDemoRequest(method, path, query, authorization, body = {}
       products.splice(products.indexOf(item), 1)
       return {}
     }
-    if (method === 'POST' && ['on-shelf', 'off-shelf'].includes(action)) {
-      item.status = action === 'on-shelf' ? 'ON_SALE' : 'OFF_SHELF'
+    if (method === 'POST' && ['on-shelf', 'off-shelf', 'sold'].includes(action)) {
+      item.status = action === 'on-shelf' ? 'ON_SALE' : (action === 'sold' ? 'SOLD' : 'OFF_SHELF')
       item.statusText = productLabels[item.status]
       item.buyBlockedReason = item.status === 'ON_SALE' ? null : item.statusText
       return { status: item.status, statusText: item.statusText }

@@ -1,5 +1,5 @@
 const { api, requireLogin, consumeAfterLogin, imgUrl } = require('../../utils/request')
-const route = require('../../utils/order-route')
+const route = require('../../utils/routes')
 const fmt = require('../../utils/fmt')
 const { isSkillCategory, formatWantedBudget } = require('../../utils/wanted-category')
 
@@ -10,7 +10,11 @@ Page({
     similar: [],       // 本校相似在售（/products/search 按分类拉，最多 2 条）
     isMine: false,
     loading: true,
-    error: false
+    error: false,
+    // 联系方式弹层（W04）：手机号选填，只有微信/QQ 的求购不能直接拨号
+    showContact: false,
+    contactRows: [],
+    contactPhone: ''
   },
 
   onLoad(options) {
@@ -68,32 +72,47 @@ Page({
     this._contactPending = true
     try {
       const d = await api.post(`/wanted/${this.data.id}/contact`)
-      const app = getApp()
-      const options = []
-      if (/^1[3-9]\d{9}$/.test(d.phone || '')) {
-        options.push({
-          label: `拨打 ${fmt.maskPhone(d.phone)}`,
-          run: () => {
-            if (app.globalData.demoMode) wx.showToast({ title: '演示环境不拨打电话', icon: 'none' })
-            else wx.makePhoneCall({ phoneNumber: d.phone })
-          }
-        })
-      }
-      if (d.wechat) options.push({ label: `复制微信号 ${d.wechat}`, run: () => wx.setClipboardData({ data: d.wechat }) })
-      if (d.qq) options.push({ label: `复制 QQ 号 ${d.qq}`, run: () => wx.setClipboardData({ data: d.qq }) })
-      if (!options.length) {
-        wx.showToast({ title: '暂未提供联系方式', icon: 'none' })
+      const rows = []
+      if (d.phone) rows.push({ label: '手机号', value: d.phone })
+      if (d.wechat) rows.push({ label: '微信', value: d.wechat })
+      if (d.qq) rows.push({ label: 'QQ', value: d.qq })
+      if (!rows.length) {
+        wx.showToast({ title: '对方未留联系方式', icon: 'none' })
         return
       }
-      wx.showActionSheet({
-        itemList: options.map(option => option.label),
-        success: ({ tapIndex }) => options[tapIndex].run()
-      })
+      this.setData({ showContact: true, contactRows: rows, contactPhone: d.phone || '' })
     } catch (e) {
       wx.showToast({ title: e.message || '获取失败', icon: 'none' })
     } finally {
       this._contactPending = false
     }
+  },
+
+  closeContact() {
+    this.setData({ showContact: false })
+  },
+
+  /** 拨打电话（仅当对方留了手机号）：演示环境提示，真实环境失败给可复制号 */
+  onCall() {
+    const phoneNumber = this.data.contactPhone
+    if (!phoneNumber) return
+    if (getApp().globalData.demoMode) {
+      wx.showToast({ title: '演示环境不拨打电话', icon: 'none' })
+      return
+    }
+    wx.makePhoneCall({
+      phoneNumber,
+      fail: () => wx.showToast({ title: '拨号未完成，可复制号码', icon: 'none' })
+    })
+  },
+
+  /** 复制全部联系方式：剪贴板受限时降级提示长按复制 */
+  onCopyContact() {
+    const text = this.data.contactRows.map(r => `${r.label}：${r.value}`).join('\n')
+    wx.setClipboardData({
+      data: text,
+      fail: () => wx.showToast({ title: '复制受限，请长按文字复制', icon: 'none' })
+    })
   },
 
   async onResolve() {

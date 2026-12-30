@@ -77,9 +77,9 @@
       </view>
 
       <view class="field">
-        <view class="flabel">联系方式 <text class="required">*</text> <text class="fl-hint">手机号 / 微信号 / QQ 至少填一项</text></view>
+        <view class="flabel">联系方式 <text class="required">*</text> <text class="fl-hint">自动从你的资料带入，可修改</text></view>
         <view class="contact-row">
-          <input class="input" type="number" maxlength="11" placeholder="手机号（选填）" value="{{phone}}" bindinput="onPhone" />
+          <input class="input" type="number" maxlength="11" placeholder="{{hasPhone ? '已绑定手机号自动使用，可不填' : '手机号（选填）'}}" value="{{phone}}" bindinput="onPhone" />
         </view>
         <view class="contact-row">
           <input class="input" maxlength="64" placeholder="微信号（选填）" value="{{wechat}}" bindinput="onWechat" />

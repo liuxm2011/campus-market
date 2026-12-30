@@ -102,11 +102,6 @@
               <input class="input" type="digit" placeholder="0.00" value="{{price}}" bindinput="onPrice" />
             </view>
           </view>
-          <view class="settle" wx:if="{{price}}">
-            <view class="kv"><text>买家实付</text><text class="v">¥{{price}}</text></view>
-            <view class="kv"><text>预计平台服务费</text><text class="v">-¥{{feeText || ''}}</text></view>
-            <view class="kv total"><text>预计到手</text><text class="v">¥{{settleText}}</text></view>
-          </view>
         </view>
         <view class="field">
           <view class="flabel">购入价 <text class="fl-hint">选填，供价格参考</text></view>
@@ -128,9 +123,9 @@
           </view>
         </view>
         <view class="field">
-          <view class="flabel">联系方式 <text class="required">*</text> <text class="fl-hint">手机号 / 微信号 / QQ 至少填一项</text></view>
+          <view class="flabel">联系方式 <text class="required">*</text> <text class="fl-hint">自动从你的资料带入，可修改</text></view>
           <view class="contact-row">
-            <input class="input" type="number" maxlength="11" placeholder="手机号（选填）"
+            <input class="input" type="number" maxlength="11" placeholder="{{hasPhone ? '已绑定手机号自动使用，可不填' : '手机号（选填）'}}"
                    value="{{contact.phone}}" bindinput="onContactPhone" />
           </view>
           <view class="contact-row">

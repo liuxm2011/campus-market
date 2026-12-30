@@ -46,7 +46,7 @@ onMounted(load)
 <template>
   <div class="page-card">
     <el-alert type="info" :closable="false" show-icon
-              title="权限码规则：* 全权；模块:* 模块全权；module:action 精确匹配。模块：school/category/product/order/refund/settlement/wanted/config/log/admin/role/dashboard/report" />
+              title="权限码规则：* 全权；模块:* 模块全权；module:action 精确匹配。模块：school/category/product/wanted/config/log/admin/role/dashboard/report" />
     <el-table :data="rows" stripe style="margin-top:14px">
       <el-table-column prop="id" label="ID" width="70" />
       <el-table-column prop="code" label="角色码" width="140" />

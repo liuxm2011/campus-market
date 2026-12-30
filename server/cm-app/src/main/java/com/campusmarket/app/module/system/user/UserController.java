@@ -48,11 +48,12 @@ public class UserController {
         return Result.ok(userService.overview(principal.uid()));
     }
 
-    @Operation(summary = "更新资料", description = "昵称 2-20 字，空则回落「校园用户」；头像必须是本系统上传的 URL")
+    @Operation(summary = "更新资料", description = "昵称 2-20 字，空则回落「校园用户」；头像必须是本系统上传的 URL；wechat/qq 为资料中心联系方式（v1.7）")
     @PutMapping("/profile")
     public Result<Void> updateProfile(@CurrentUser AuthPrincipal principal,
                                       @Valid @RequestBody ProfileRequest request) {
-        userService.updateProfile(principal.uid(), request.nickname(), request.avatar());
+        userService.updateProfile(principal.uid(), request.nickname(), request.avatar(),
+                request.wechat(), request.qq());
         return Result.ok();
     }
 
@@ -113,7 +114,9 @@ public class UserController {
 
     public record ProfileRequest(
             @Size(max = 20, message = "昵称最多 20 个字") String nickname,
-            @Size(max = 255, message = "头像地址过长") String avatar) {
+            @Size(max = 255, message = "头像地址过长") String avatar,
+            @Size(max = 64, message = "微信号过长") String wechat,
+            @Size(max = 24, message = "QQ 号过长") String qq) {
     }
 
     public record SwitchSchoolRequest(@NotNull(message = "请选择学校") Integer schoolId) {

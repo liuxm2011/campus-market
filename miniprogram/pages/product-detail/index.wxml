@@ -1,5 +1,5 @@
 <view class="page page-flush product-page">
-  <!-- 骨架：与真实布局同构（画廊 + pblock 三段 + 卖家卡），加载时不跳变 -->
+  <!-- 骨架：与真实布局同构 -->
   <block wx:if="{{loading}}">
     <view class="skeleton gallery-skeleton"></view>
     <view class="detail-body" style="padding-top:28rpx">
@@ -24,8 +24,7 @@
   </view>
 
   <block wx:else>
-    <!-- 图片画廊（返回走原生导航栏，浮动返回钮已删）。
-         高度自适应首图比例（galleryH 由 js 按后端 width/height 算出，0=默认 640rpx） -->
+    <!-- 图片画廊 -->
     <view class="gallery-wrap">
       <swiper
         class="gallery {{galleryH ? 'gallery-dyn' : ''}}"
@@ -48,7 +47,12 @@
         <view class="mk-icon icon-image gallery-ph"></view>
       </view>
 
-      <!-- 指示点 + 图片计数（半透黑底白字，浅色商品图上也可读） -->
+      <!-- 分享浮动钮（右上角圆钮，open-type=share 直接拉起分享） -->
+      <button class="gallery-share tap" open-type="share" hover-class="none" aria-label="分享商品">
+        <view class="mk-icon icon-share gallery-share-icon"></view>
+      </button>
+
+      <!-- 指示点 + 图片计数 -->
       <view wx:if="{{p.images.length > 1}}" class="gallery-count">{{current + 1}}/{{p.images.length}}</view>
       <view wx:if="{{p.images.length > 1}}" class="dots">
         <view
@@ -60,19 +64,17 @@
     </view>
 
     <view class="wrap detail-body">
-      <!-- 价格信息白卡：价格/标题/stats/tags 同卡（v3 已去掉 AI 参考与担保条两块） -->
+      <!-- 价格信息卡 -->
       <view class="pblock">
         <view class="h2 detail-title">{{p.title}}</view>
         <view class="price-line">
           <text class="price price-lg"><text class="price-cny">¥</text>{{p.priceText}}</text>
-          <text wx:if="{{p.origPriceText}}" class="orig-hint">卖家购入价 ¥{{p.origPriceText}}</text>
+          <text wx:if="{{p.origPriceText}}" class="orig-hint">发布者购入价 ¥{{p.origPriceText}}</text>
         </view>
         <view class="sub detail-stats">
           <text wx:if="{{isNew}}" class="stats-new">新发布</text><text wx:if="{{p.publishedText}}">{{p.publishedText}}发布</text>
         </view>
 
-        <!-- 标签：成色 + 交付方式（语义随接口下发，不硬编码「本校自提」——
-             面交商品挂「本校自提」是误导）+ 跨校提示 + 非在售状态 -->
         <view class="tags-row">
           <text wx:if="{{p.condText}}" class="tag tag-gray">{{p.condText}}</text>
           <text wx:if="{{p.deliveryText}}" class="tag">{{p.deliveryText}}</text>
@@ -83,7 +85,7 @@
 
       <!-- 描述 -->
       <view class="card desc-card">
-        <view class="h3 desc-title">关于这件闲置</view>
+        <view class="h3 desc-title">商品描述</view>
         <text wx:if="{{p.description}}" class="desc">{{p.description}}</text>
         <text wx:else class="desc-empty">发布者没有填写描述</text>
         <view class="divider desc-divider"></view>
@@ -91,28 +93,25 @@
         <view wx:if="{{p.meetPlace}}" class="kv"><text class="kv-k">交易地点</text><text class="kv-v">{{p.meetPlace}}</text></view>
       </view>
 
-      <text wx:if="{{demoMode && !p.isOwner && !p.buyBlockedReason}}" class="demo-order-link" bindtap="onBuy" aria-role="button">预览下单流程 ›</text>
-
-      <!-- 举报卡片（合规） -->
+      <!-- 举报入口 -->
       <view class="report tap" bindtap="onReport">
         <text class="report-go">举报该商品 ›</text>
       </view>
 
-      <!-- 不可购买原因 -->
-      <view wx:if="{{p.buyBlockedReason}}" class="blocked">
+      <!-- 不可联系原因（已售出/已下架等） -->
+      <view wx:if="{{p.contactBlockedReason}}" class="blocked">
         <view class="mk-icon icon-flag blocked-icon"></view>
-        <text class="blocked-text">{{p.buyBlockedReason}}</text>
+        <text class="blocked-text">{{p.contactBlockedReason}}</text>
       </view>
 
-      <!-- 相似闲置（加载态给骨架，空结果整块隐藏） -->
+      <!-- 相似推荐 -->
       <block wx:if="{{similar.length || similarLoading}}">
         <view class="sect-bar">
-          <text class="sim-title">相似闲置</text>
+          <text class="sim-title">相似推荐</text>
           <text wx:if="{{similar.length}}" class="sim-more tap" bindtap="goCategory">更多 ›</text>
         </view>
         <scroll-view scroll-x class="simrow" enhanced show-scrollbar="{{false}}">
           <view class="simlist">
-            <!-- 加载骨架：三张占位卡，与真实卡同尺寸不跳变 -->
             <block wx:if="{{similarLoading}}">
               <view wx:for="{{[1, 2, 3]}}" wx:key="*this" class="sim">
                 <view class="skeleton simthumb"></view>
@@ -141,30 +140,133 @@
       </block>
     </view>
 
-    <!-- 底部操作栏：收藏 + 立即购买（聊一聊已下线：无聊天功能；
-         分享走原生右上角胶囊菜单） -->
+    <!-- 底部操作栏三键：买家 收藏·查看联系方式·私信发布者；发布者 收藏·管理我的商品·买家留言 -->
     <view class="actionbar">
-      <!-- 收藏成功弹跳动画（fav-pop 只在 favPop=true 时挂） -->
       <view class="favbtn tap {{p.isFavorite ? 'on' : ''}} {{favPop ? 'fav-pop' : ''}}" bindtap="onFavorite">
         <view class="mk-icon icon-heart favbtn-icon"></view>
         <text class="favbtn-text">{{p.isFavorite ? '已收藏' : '收藏'}}</text>
       </view>
-      <button wx:if="{{p.isOwner}}" class="btn grow" bindtap="onManage">管理我的闲置</button>
-      <button wx:elif="{{p.buyBlockedReason}}" class="btn btn-disabled grow" disabled>暂不可购买</button>
-      <button wx:elif="{{demoMode}}" class="btn grow" bindtap="onDemoContact">联系同学</button>
-      <button wx:else class="btn grow" bindtap="onBuy">立即购买</button>
+      <block wx:if="{{p.isOwner}}">
+        <view class="btn grow" bindtap="onManage">管理我的商品</view>
+        <view class="btn grow msg-btn" bindtap="onOpenMessages">
+          买家留言
+          <view wx:if="{{msgUnread > 0}}" class="msg-btn-dot">{{msgUnread > 99 ? '99+' : msgUnread}}</view>
+        </view>
+      </block>
+      <block wx:else>
+        <view class="btn grow {{p.contactBlockedReason ? 'btn-disabled' : ''}}" bindtap="onContactSeller">{{p.contactBlockedReason ? '暂不可联系' : '查看联系方式'}}</view>
+        <view class="btn grow msg-btn {{p.contactBlockedReason ? 'btn-disabled' : ''}}" bindtap="onOpenMessages">
+          {{p.contactBlockedReason ? '暂不可联系' : '私信发布者'}}
+          <view wx:if="{{!p.contactBlockedReason && msgUnread > 0}}" class="msg-btn-dot">{{msgUnread > 99 ? '99+' : msgUnread}}</view>
+        </view>
+      </block>
     </view>
     <view class="actionbar-holder"></view>
   </block>
 
-  <!-- 登录引导弹窗（v1.3.1：先问要不要登录，不直接跳） -->
+  <!-- 登录引导弹窗 -->
   <view wx:if="{{showLoginModal}}" class="mask" bindtap="closeLoginModal"></view>
   <view wx:if="{{showLoginModal}}" class="sheet login-modal">
     <view class="lm-grip"></view>
     <view class="lm-emoji-wrap"><view class="mk-icon icon-image lm-ic"></view></view>
-    <view class="lm-title">{{loginFrom === 'buy' ? '登录后即可购买' : '登录后即可收藏'}}</view>
-    <view class="lm-sub">微信一键登录，再授权手机号即可。交易对象都是本校同学，更放心</view>
+    <view class="lm-title">{{loginFrom === 'contact' ? '登录后即可查看联系方式' : (loginFrom === 'message' ? '登录后即可私信发布者' : '登录后即可收藏')}}</view>
+    <view class="lm-sub">{{loginFrom === 'contact' ? '联系前需登录，双方都是本校同学' : (loginFrom === 'message' ? '留言仅你和发布者可见' : '收藏后可在「我的」中随时找回')}}</view>
     <view class="btn block lm-go" bindtap="goLoginFromModal">去登录</view>
-    <view class="lm-later tap" bindtap="closeLoginModal">先逛逛，稍后再说</view>
+    <view class="lm-later tap" bindtap="closeLoginModal">先逛逛</view>
+  </view>
+
+  <!-- 联系方式弹窗 -->
+  <view wx:if="{{showContact}}" class="mask" bindtap="closeContact"></view>
+  <view wx:if="{{showContact}}" class="sheet contact-sheet">
+    <view class="grab"></view>
+    <view class="cs-head">联系方式</view>
+    <view wx:for="{{contactRows}}" wx:key="label" class="cs-row">
+      <text class="cs-label">{{item.label}}</text>
+      <text class="cs-value" user-select>{{item.value}}</text>
+    </view>
+    <view class="btn block cs-copy" bindtap="onCopyContact">复制全部</view>
+    <view class="cs-close tap" bindtap="closeContact">关闭</view>
+  </view>
+
+  <!-- 私密留言弹层（v1.5 / v1.6 分组会话） -->
+  <view wx:if="{{showMsgSheet}}" class="mask" bindtap="closeMsgSheet"></view>
+  <view wx:if="{{showMsgSheet}}" class="sheet msg-sheet"
+        style="{{msgSheetH ? 'bottom:' + msgKbH + 'px;height:' + msgSheetH + 'px;max-height:none' : ''}}">
+    <view class="grab"></view>
+    <view class="ms-head">
+      <view wx:if="{{msgView === 'thread' && msgSessions.length > 1}}" class="ms-back tap" bindtap="backToSessions">‹</view>
+      <text class="ms-title">{{msgView === 'thread' ? (msgPeerNick || (p.isOwner ? '买家' : '发布者')) : (p.isOwner ? '买家留言' : '私信发布者')}}</text>
+      <view wx:if="{{msgUnread > 0}}" class="ms-unread">{{msgUnread}} 条未读</view>
+      <view class="ms-close tap" bindtap="closeMsgSheet"><view class="mk-icon icon-close"></view></view>
+    </view>
+
+    <!-- 会话列表（卖家多买家时先选人） -->
+    <scroll-view wx:if="{{msgView === 'sessions'}}" scroll-y class="ms-sessions">
+      <view
+        wx:for="{{msgSessions}}"
+        wx:key="peerId"
+        class="ms-session tap"
+        data-peer="{{item.peerId}}"
+        data-nick="{{item.peerNick}}"
+        bindtap="onOpenSession"
+      >
+        <image class="ms-avatar" src="{{item.peerAvatar}}" mode="aspectFill"></image>
+        <view class="ms-sess-main">
+          <view class="ms-sess-top">
+            <text class="ms-sess-nick">{{item.peerNick}}</text>
+            <text class="ms-sess-time">{{item.timeText}}</text>
+          </view>
+          <view class="ms-sess-bottom">
+            <text class="ms-sess-last">{{item.lastContent}}</text>
+            <view wx:if="{{item.unread > 0}}" class="ms-sess-dot">{{item.unread > 99 ? '99+' : item.unread}}</view>
+          </view>
+        </view>
+      </view>
+      <view wx:if="{{!msgSessions.length}}" class="ms-empty">
+        <view class="mk-icon icon-bell ms-empty-ic"></view>
+        <text class="ms-empty-text">还没有留言，说点什么吧</text>
+      </view>
+    </scroll-view>
+
+    <!-- 单人会话线程 -->
+    <block wx:else>
+      <scroll-view scroll-y class="ms-list" scroll-into-view="{{msFocusView}}" scroll-with-animation enhanced>
+        <block wx:if="{{msgList.length}}">
+          <view
+            wx:for="{{msgList}}"
+            wx:key="id"
+            id="ms-{{item.id}}"
+            class="ms-row {{item.isMine ? 'mine' : 'theirs'}} {{msFocusView === 'ms-' + item.id ? 'focus' : ''}}"
+            data-id="{{item.id}}"
+            bindtap="onReplyMsg"
+          >
+            <view class="ms-bubble">{{item.content}}</view>
+            <text class="ms-time">{{item.timeText}}</text>
+          </view>
+        </block>
+        <view wx:else class="ms-empty">
+          <view class="mk-icon icon-bell ms-empty-ic"></view>
+          <text class="ms-empty-text">还没有留言，说点什么吧</text>
+        </view>
+      </scroll-view>
+
+      <view class="ms-inputbar">
+        <input
+          class="ms-input"
+          placeholder="{{p.isOwner ? '回复买家留言（2-200 字）' : '留言仅你和发布者可见（2-200 字）'}}"
+          placeholder-class="ms-placeholder"
+          value="{{msgInput}}"
+          maxlength="200"
+          adjust-position="{{false}}"
+          bindkeyboardheightchange="onKbChange"
+          bindfocus="onInputFocus"
+          bindblur="onInputBlur"
+          bindinput="onMsgInput"
+          confirm-type="send"
+          bindconfirm="onSendMsg"
+        />
+        <view class="btn ms-send {{msgSending ? 'btn-disabled' : ''}}" bindtap="onSendMsg">{{msgSending ? '发送中' : '发送'}}</view>
+      </view>
+    </block>
   </view>
 </view>

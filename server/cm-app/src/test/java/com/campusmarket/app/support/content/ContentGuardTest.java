@@ -1,5 +1,6 @@
 package com.campusmarket.app.support.content;
 
+import com.campusmarket.app.module.system.config.ConfigService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -9,6 +10,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * 机审的绕过测试。
@@ -84,5 +89,56 @@ class ContentGuardTest {
     void scansAcrossFields() {
         // 「代写」在标题、「论文」在描述，合并后归一化仍是「代写论文」
         assertFalse(guard.scan("代写", "论文，价格好商量").isEmpty());
+    }
+
+    // ================================================================ 后台可配（v1.8）
+
+    /** 造一个带后台配置的机审：words 为追加词表内容、enabled 为总开关 */
+    private ContentGuard guardWith(String wordsValue, boolean enabled) {
+        ConfigService cfg = mock(ConfigService.class);
+        when(cfg.getString(anyString(), anyString())).thenReturn(wordsValue);
+        when(cfg.getBool(anyString(), anyBoolean())).thenReturn(enabled);
+        return new ContentGuard(cfg);
+    }
+
+    @Test
+    @DisplayName("后台追加词：直白命中与归一化命中（带空格）")
+    void hitsAppendedWords() {
+        ContentGuard g = guardWith("翻新机,代抢", true);
+        assertTrue(g.scan("九成新翻新机").contains("翻新机"));
+        // 追加词同样过归一化：「代 抢」→「代抢」
+        assertTrue(g.scan("代 抢").contains("代抢"));
+    }
+
+    @Test
+    @DisplayName("追加单字词被忽略：不会把全站正常文案误杀")
+    void ignoresSingleCharAppendedWord() {
+        ContentGuard g = guardWith("烟", true);
+        // 「烟」少于 2 字不生效；内置词表也没有「烟」，应放行
+        assertTrue(g.scan("电子烟弹 未拆封").isEmpty());
+    }
+
+    @Test
+    @DisplayName("总开关关闭后：内置词表与追加词都不再扫描")
+    void disabledSwitchDisablesAll() {
+        ContentGuard g = guardWith("翻新机", false);
+        assertTrue(g.scan("办假证，代写论文").isEmpty(), "关掉开关后内置词也不该拦");
+        assertTrue(g.scan("九成新翻新机").isEmpty(), "关掉开关后追加词也不该拦");
+    }
+
+    @Test
+    @DisplayName("并集生效：有后台追加词时内置词表依然工作")
+    void builtinStillWorksWithAppend() {
+        ContentGuard g = guardWith("翻新机", true);
+        // 命中列表存完整内置词「出售银行卡」
+        assertTrue(g.scan("出售银行卡").contains("出售银行卡"), "内置词表不应被后台追加词覆盖");
+    }
+
+    @Test
+    @DisplayName("后台词表为空：仅内置词表兜底，正常文案放行")
+    void emptyAppendUsesBuiltinOnly() {
+        ContentGuard g = guardWith("", true);
+        assertTrue(g.scan("代写论文").contains("代写论文"), "空追加词时内置词表仍拦截");
+        assertTrue(g.scan("小米充电宝 20000mAh").isEmpty());
     }
 }

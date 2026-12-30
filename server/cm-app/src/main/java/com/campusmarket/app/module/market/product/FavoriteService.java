@@ -122,7 +122,7 @@ public class FavoriteService {
                             row.getCondLevel(),
                             invalid,
                             // 失效原因直接给可读文案，前端置灰后在卡片上显示，不用自己拼
-                            invalid ? (status.buyBlockedReason() == null ? "已失效" : status.buyBlockedReason()) : null,
+                            invalid ? (status.contactBlockedReason() == null ? "已失效" : status.contactBlockedReason()) : null,
                             row.getFavoritedAt());
                 })
                 .toList();
@@ -132,7 +132,10 @@ public class FavoriteService {
             ProductSummaryRow last = page.get(page.size() - 1);
             Map<String, String> next = new java.util.LinkedHashMap<>();
             next.put("t", last.getFavoritedAt() == null ? "" : last.getFavoritedAt().format(CURSOR_TIME));
-            next.put("i", String.valueOf(last.getId()));
+            // 游标 id 必须取「收藏行 id」（favoriteId），与 SQL 里 `f.create_time, f.id` 的
+            // 排序/比较列同域；取 last.getId()（商品 id）会让同一秒收藏多件时翻页重复或丢项
+            Long cursorValue = last.getFavoriteId() != null ? last.getFavoriteId() : last.getId();
+            next.put("i", String.valueOf(cursorValue));
             nextCursor = cursorCodec.encode(next);
         }
         return new ProductVO.FavoriteListResult(items, nextCursor, hasMore);

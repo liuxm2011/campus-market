@@ -33,6 +33,15 @@ public class ProductSummaryRow {
     private BigDecimal priceOnFavorite;
     private LocalDateTime favoritedAt;
 
+    /**
+     * 仅收藏列表：<b>收藏行自身的 id</b>（{@code ct_favorite.id}），不是商品 id。
+     *
+     * <p>游标翻页的排序键是 {@code ct_favorite.create_time, ct_favorite.id}，
+     * 所以游标里必须放收藏行 id 才能与 {@code WHERE ... f.id &gt; #{cursorId}} 同域比较；
+     * 而 {@link #id} 仍保留商品 id 用于前端跳转，两者不可混用。
+     */
+    private Long favoriteId;
+
     public Long getId() {
         return id;
     }
@@ -143,5 +152,13 @@ public class ProductSummaryRow {
 
     public void setFavoritedAt(LocalDateTime favoritedAt) {
         this.favoritedAt = favoritedAt;
+    }
+
+    public Long getFavoriteId() {
+        return favoriteId;
+    }
+
+    public void setFavoriteId(Long favoriteId) {
+        this.favoriteId = favoriteId;
     }
 }

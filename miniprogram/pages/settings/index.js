@@ -26,6 +26,17 @@ Page({
     this.loadConfigs()
     if (!this.data.demoMode) this.loadCacheSize()
     this.loadAlertSummary()
+    this.loadVersion()
+  },
+
+  loadVersion() {
+    try {
+      const info = wx.getAccountInfoSync ? wx.getAccountInfoSync() : null
+      const v = (info && info.miniProgram && info.miniProgram.version) || ''
+      if (!v) return
+      this.setData({ version: /^v/i.test(v) ? v : 'v' + v })
+    } catch (e) {
+    }
   },
 
   loadMe() {
@@ -111,7 +122,7 @@ Page({
     if (app.globalData.demoMode) return
     wx.showModal({
       title: '清除缓存',
-      content: '将清除本地缓存的图片与临时数据，不影响账号与订单。',
+      content: '将清除本地缓存的图片与临时数据，不影响账号与发布内容。',
       confirmText: '清除',
       success: res => {
         if (!res.confirm) return
@@ -144,9 +155,13 @@ Page({
   },
 
   async onLogout() {
+    if (!isExplicitLogged()) {
+      wx.showToast({ title: '请先登录', icon: 'none' })
+      return
+    }
     const go = await new Promise(r => wx.showModal({
       title: '退出登录',
-      content: '退出后需要重新登录才能下单、发布。',
+      content: '退出后需要重新登录才能发布与联系同学。',
       confirmText: '退出',
       success: res => r(res.confirm)
     }))
@@ -170,7 +185,7 @@ Page({
     }
     const go = await new Promise(r => wx.showModal({
       title: '注销账号',
-      content: '注销后：所有在售商品将下架，订单记录匿名化，余额与未完成退款需先处理完毕。此操作不可恢复！',
+      content: '注销后：所有在售商品将下架，收藏与求购记录清理。此操作不可恢复！',
       confirmText: '我再想想',
       cancelText: '仍要注销',
       success: res => r(res.cancel === true), // confirm 是「我再想想」

@@ -1,7 +1,7 @@
 package com.campusmarket.app.module.ai;
 
 /**
- * AI 域响应体（AI01~AI03）。
+ * AI 域响应体（AI01、AI03）。
  */
 public final class AiVO {
 
@@ -17,13 +17,6 @@ public final class AiVO {
     public record SuggestResult(String title, String description, Integer categoryId,
                                 String categoryName, String source, String fallbackReason,
                                 String disclaimer) {
-    }
-
-    /**
-     * @param available   样本不足时为 false（median 等字段为 null，前端展示文案）
-     */
-    public record PriceResult(boolean available, String median, String min, String max,
-                              int sampleCount, int windowDays, String reason) {
     }
 
     /**

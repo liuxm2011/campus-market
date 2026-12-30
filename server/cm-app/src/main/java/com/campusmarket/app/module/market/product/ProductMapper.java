@@ -8,7 +8,6 @@ import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
 import java.time.LocalDateTime;
-import java.util.Collection;
 import java.util.List;
 
 /**
@@ -67,19 +66,21 @@ public interface ProductMapper {
     int updateContent(Product product);
 
     /**
-     * 上架（API-P11）：{@code OFF_SHELF → ON_SALE}，用 CAS 而不是「先查状态再更新」。
+     * 上架（API-P11）：{@code 已下架/已售出 → 在售}，用 CAS 而不是「先查状态再更新」。
      *
      * <p>CAS 的好处是并发下只有一方成功，不需要事务 + 行锁；影响 0 行就说明状态已变，
-     * 统一回 {@code 3002} 让前端刷新，不去区分「不是你的商品」还是「状态不对」——
+     * 统一回 {@code 2009} 让前端刷新，不去区分「不是你的商品」还是「状态不对」——
      * 区分了等于告诉调用方「这个 id 存在」。
      *
      * <p>同时刷新 {@code rank_time = NOW()}：重新上架的商品应该回到首页新上，
      * 否则用户下架再上架永远看不到自己的商品。
+     *
+     * <p>已售出的商品允许重新上架（例如买家反悔、卖家重新出售同一件物品）。
      */
     @Update("""
             UPDATE ct_product
             SET status = 0, onsale_time = NOW(), rank_time = NOW()
-            WHERE id = #{id} AND seller_id = #{sellerId} AND status = 1
+            WHERE id = #{id} AND seller_id = #{sellerId} AND status IN (1, 3)
             """)
     int casOnShelf(@Param("id") Long id, @Param("sellerId") Long sellerId);
 
@@ -91,11 +92,22 @@ public interface ProductMapper {
     int casOffShelf(@Param("id") Long id, @Param("sellerId") Long sellerId);
 
     /**
+     * 卖家手动标记已售出（API-P14）：{@code 在售/已下架 → 已售出}，并落 {@code sold_time}。
+     *
+     * <p>纯信息撮合模式下平台不感知真实成交，只能由卖家自己声明；买家侧只看到状态，
+     * 不产生任何资金或履约动作。CAS 保证并发下不会被重复标记。
+     */
+    @Update("""
+            UPDATE ct_product
+            SET status = 3, sold_time = NOW()
+            WHERE id = #{id} AND seller_id = #{sellerId} AND status IN (0, 1)
+            """)
+    int casMarkSold(@Param("id") Long id, @Param("sellerId") Long sellerId);
+
+    /**
      * 注销账号时批量下架卖家全部在售商品（{@code status=0 → 1}）。
      *
-     * <p>注销不删商品行（历史订单/退款要回查快照），但继续留在广场会让买家下单给
-     * 一个已注销账号，所以必须一次性下架。已售出/交易中的商品由接口前置校验拦截，
-     * 这里只处理真正在售的。
+     * <p>注销不删商品行，但继续留在广场会让买家联系一个已注销账号，所以必须一次性下架。
      */
     @Update("""
             UPDATE ct_product
@@ -107,13 +119,13 @@ public interface ProductMapper {
     /**
      * 逻辑删除（API-P12）：{@code status=5}。
      *
-     * <p>不物理删除的原因：订单、退款、结算都要回查商品快照；删了行会让历史订单的
-     * join 变成 null，凭证与客服排查全部断链。
+     * <p>除已删除外均可删除（在售/已下架/已售出/违规）：纯信息撮合模式下不存在需要回查的
+     * 交易快照，卖家有权收回自己的信息。仍不物理删除，避免误删后无法追溯。
      */
     @Update("""
             UPDATE ct_product
             SET status = 5
-            WHERE id = #{id} AND seller_id = #{sellerId} AND status IN (0, 1)
+            WHERE id = #{id} AND seller_id = #{sellerId} AND status IN (0, 1, 3, 4)
             """)
     int softDelete(@Param("id") Long id, @Param("sellerId") Long sellerId);
 
@@ -151,67 +163,26 @@ public interface ProductMapper {
     @Update("UPDATE ct_product SET favorite_count = GREATEST(0, favorite_count + #{delta}) WHERE id = #{id}")
     int adjustFavoriteCount(@Param("id") Long id, @Param("delta") int delta);
 
-    /**
-     * 下单占货：在售(0) → 交易中(2)。
-     *
-     * <p><b>这是下单事务里的第二道闸</b>（第一道是 {@code ct_order} 的
-     * {@code uk_product_active} 唯一索引）。两道都要：
-     * <ul>
-     *   <li>唯一索引防的是「一个商品两个有效订单」，跨连接也有效；</li>
-     *   <li>这条 CAS 防的是「订单建好了但商品还显示在售」的中间态——
-     *       没有它，别人在商品列表里仍能点进来下单，虽然最终会撞索引，
-     *       但用户看到的是「这个商品明明还在卖，点进去说被别人抢先了」。</li>
-     * </ul>
-     * 影响 0 行意味着商品状态已不是「在售」（刚被别人买走 / 卖家下架 / 已删除），
-     * 调用方必须回滚整个下单事务并报 {@code 3004}。
-     */
-    @Update("UPDATE ct_product SET status = 2 WHERE id = #{id} AND status = 0")
-    int casLockForSale(@Param("id") Long id);
-
-    /**
-     * 取消/超时关闭时把商品放回在售：交易中(2) → 在售(0)。
-     *
-     * <p>带 {@code status = 2} 条件而不是无条件置 0：如果这期间卖家自己下架了
-     * （不可能，交易中禁止下架，但状态可能被后台改成违规下架），
-     * 无条件置 0 会把一个违规商品重新上架。
-     */
-    @Update("UPDATE ct_product SET status = 0 WHERE id = #{id} AND status = 2")
-    int casReleaseToOnSale(@Param("id") Long id);
-
-    /**
-     * 成交：交易中(2) → 已售出(3)，并落 {@code sold_time}。
-     *
-     * <p>在「确认收货」事务里调用，与订单置 FINISHED 同一个事务：订单完成了但商品还在
-     * 「交易中」，商品列表会一直显示一个买不到的东西。
-     *
-     * <p>影响 0 行不算失败：可能是退款流程先把商品放回了在售，或后台把商品下架了。
-     * 这时候订单照样应该完成（钱已经付了、货已经交了），所以调用方只记日志不回滚。
-     */
-    @Update("UPDATE ct_product SET status = 3, sold_time = #{soldTime} WHERE id = #{id} AND status = 2")
-    int casSold(@Param("id") Long id, @Param("soldTime") LocalDateTime soldTime);
-
     // ------------------------------------------------------------------ 读
 
     @Select("SELECT " + COLUMNS + " FROM ct_product WHERE id = #{id}")
     Product selectById(@Param("id") Long id);
 
     /**
-     * 只取校验/下单需要的字段，避免把 1200 字的 description 也读出来。
+     * 只取校验与状态机需要的字段，避免把 1200 字的 description 也读出来。
      *
-     * <p><b>{@code price} 必须在这里</b>：上架（P11）要在 CAS 之前重新校验价格下限，
-     * 少读一列会让 {@code price} 为 null、被当成「没填售价」拒掉——这个坑由冒烟测试发现
-     * （编译与单测都不会报错，只有真的点一次「上架」才会暴露）。
+     * <p><b>{@code price} 必须在这里</b>：编辑/展示价格时要用；
+     * 少读一列会让 {@code price} 为 null，被当成「没填售价」拒掉。
      *
-     * <p>{@code title} / {@code cover_url} 放在这里，是因为下单要把它们**快照**进
-     * {@code ct_order.product_title/product_cover}：商品之后被编辑或删除，订单详情仍要能显示
-     * 「当时买的是什么」。为此再发一次查询不值得，一列 60 字节的字符串也不值得省。
+     * <p><b>{@code image_count} 必须在这里</b>：编辑时 images 缺省（不改图）要回写
+     * 原 image_count；缺了这一列会让 {@code updateContent} 把 image_count 写成 null，
+     * 撞 MySQL 非空约束 → 编辑接口 500。曾经因此踩坑（2026-11-01）。
      *
-     * <p>{@code delivery_type} / {@code meet_place} 同样是为了确认订单页：
-     * 少了这两列，确认页的交付方式会恒为「面交」、约见地点恒为空——
-     * 编译通过、单测通过，只有真的点一次「确认订单」才看得出来。
+     * <p>{@code title} / {@code cover_url} 放在这里，是因为收藏与消息提醒需要展示标题与封面，
+     * 为此再发一次查询不值得，一列 60 字节的字符串也不值得省。
      */
-    @Select("SELECT id, school_id, seller_id, category_id, title, cover_url, cond_level, price, status,"
-            + " delivery_type, meet_place FROM ct_product WHERE id = #{id}")
+    @Select("SELECT id, school_id, seller_id, category_id, title, cover_url, image_count, cond_level,"
+            + " price, status, delivery_type, meet_place FROM ct_product WHERE id = #{id}")
     Product selectHeader(@Param("id") Long id);
 
     /**
@@ -239,7 +210,7 @@ public interface ProductMapper {
                    u.nickname AS seller_nickname, u.avatar AS seller_avatar,
                    u.create_time AS seller_joined_at,
                    su.name AS seller_school_name,
-                   (SELECT COUNT(*) FROM ct_order o WHERE o.seller_id = p.seller_id AND o.trade_status = 3) AS sold_count
+                   (SELECT COUNT(*) FROM ct_product sp WHERE sp.seller_id = p.seller_id AND sp.status = 3) AS sold_count
             FROM ct_product p
             JOIN ct_school s ON s.id = p.school_id
             JOIN ct_category c ON c.id = p.category_id
@@ -318,6 +289,10 @@ public interface ProductMapper {
      *
      * <p>只有搜索接口要 total：前端要显示「找到 17 件」。信息流不要——它是无界列表，
      * COUNT 会随数据量线性变慢，而用户并不关心总共有多少件。
+     *
+     * <p><b>条件必须与 {@link #selectFeed} 逐条对齐</b>（除游标/排序/分页外）：
+     * 少一个筛选条件，total 就会比实际能翻到的条数大，前端「找到 N 件」虚高、
+     * hasMore 判断也跟着错。比较符用 {@code &gt;} / {@code &lt;} 转义，XML 里写裸符号会解析失败。
      */
     @Select("""
             <script>
@@ -326,12 +301,21 @@ public interface ProductMapper {
             JOIN ct_category c ON c.id = p.category_id
             WHERE p.school_id = #{schoolId}
               AND p.status = 0
-              AND (p.title LIKE #{kwPattern} OR c.name LIKE #{kwPattern})
               <if test="categoryId != null">AND p.category_id = #{categoryId}</if>
+              <if test="priceMin != null">AND p.price &gt;= #{priceMin}</if>
+              <if test="priceMax != null">AND p.price &lt;= #{priceMax}</if>
+              <if test="condLevels != null and condLevels.size() > 0">
+                AND p.cond_level IN
+                <foreach collection="condLevels" item="lv" open="(" separator="," close=")">#{lv}</foreach>
+              </if>
+              AND (p.title LIKE #{kwPattern} OR c.name LIKE #{kwPattern})
             </script>
             """)
     long countSearch(@Param("schoolId") Integer schoolId,
                      @Param("categoryId") Integer categoryId,
+                     @Param("priceMin") java.math.BigDecimal priceMin,
+                     @Param("priceMax") java.math.BigDecimal priceMax,
+                     @Param("condLevels") List<Integer> condLevels,
                      @Param("kwPattern") String kwPattern);
 
     /** 我的发布（API-P13）。不含 DELETED，服务端不接受按 DELETED 查 */
@@ -359,7 +343,7 @@ public interface ProductMapper {
      * 我的发布的各状态数量（API-P13 的 {@code counts}）。
      *
      * <p>用一次 GROUP BY 取全部，而不是每个 tab 各查一次 COUNT——
-     * 四个 tab 就是四次往返，而这里只需要一次。
+     * 三个 tab 就是三次往返，而这里只需要一次。
      */
     @Select("""
             SELECT status, COUNT(*) AS total
@@ -388,46 +372,6 @@ public interface ProductMapper {
 
         public void setTotal(Long total) {
             this.total = total;
-        }
-    }
-
-    /**
-     * 一批商品当前进行中的订单号（「我的发布」里「交易中」要显示去订单的入口）。
-     *
-     * <p>订单模块还没落地，这条查询<b>临时归属本类</b>，OrderMapper 建好后迁走。
-     * 用一次 {@code IN} 拿全部，不在列表循环里逐条查——那是最典型的 N+1。
-     */
-    @Select("""
-            <script>
-            SELECT product_id, order_no
-            FROM ct_order
-            WHERE product_id IN
-            <foreach collection="productIds" item="pid" open="(" separator="," close=")">#{pid}</foreach>
-              AND trade_status IN (0, 1, 2, 5)
-            ORDER BY id DESC
-            </script>
-            """)
-    List<ActiveOrderRow> selectActiveOrders(@Param("productIds") Collection<Long> productIds);
-
-    /** 商品当前进行中的订单；一个商品同一时刻最多一个有效订单（唯一索引保证） */
-    class ActiveOrderRow {
-        private Long productId;
-        private String orderNo;
-
-        public Long getProductId() {
-            return productId;
-        }
-
-        public void setProductId(Long productId) {
-            this.productId = productId;
-        }
-
-        public String getOrderNo() {
-            return orderNo;
-        }
-
-        public void setOrderNo(String orderNo) {
-            this.orderNo = orderNo;
         }
     }
 

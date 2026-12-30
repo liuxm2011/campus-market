@@ -1,5 +1,5 @@
 const { api, imgUrl } = require('../../utils/request')
-const route = require('../../utils/order-route')
+const route = require('../../utils/routes')
 const fmt = require('../../utils/fmt')
 const app = getApp()
 

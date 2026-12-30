@@ -144,51 +144,13 @@ cm:
     connect-timeout-ms: 3000
     read-timeout-ms: 5000
 
-  # 微信支付：平台代收代付（普通商户），不是服务商/收付通
-  # MK_PAY_ENABLED=false 时：下单照常、订单与商品状态都落库，只是返回不了 payParams
-  # （前端提示「支付功能暂未开通」）。这样支付通道故障不会拖死业务链路。
-  pay:
-    enabled: ${MK_PAY_ENABLED:false}
-    # 微信侧抖动时要把失败挡在 10 秒内：预支付是同步接口，用户正在页面上等着
-    connect-timeout-ms: 3000
-    read-timeout-ms: 10000
-    mch-id: ${WX_MCH_ID:}
-    mch-serial-no: ${WX_MCH_SERIAL_NO:}
-    private-key-path: ${WX_MCH_PRIVATE_KEY_PATH:}
-    cert-path: ${WX_MCH_CERT_PATH:}
-    api-v3-key: ${WX_API_V3_KEY:}
-    # ⚠️ 该商户已启用「微信支付公钥」模式：GET /v3/certificates 返回
-    #    RESOURCE_NOT_EXISTS，回调验签必须用公钥 + 公钥ID，不能再去下载平台证书
-    public-key-id: ${WX_PUB_KEY_ID:}
-    public-key-path: ${WX_PUB_KEY_PATH:}
-    pay-notify-url: ${WX_PAY_NOTIFY_URL:}
-    refund-notify-url: ${WX_REFUND_NOTIFY_URL:}
-    transfer-notify-url: ${WX_TRANSFER_NOTIFY_URL:}
-    # 免确认收款授权结果回调（authorization_notify_url）。未配置时授权接口直接报 3401，
-    # 发布前强门槛会拦下所有发布请求，所以开通免确认模式时必须配齐
-    transfer-auth-notify-url: ${WX_TRANSFER_AUTH_NOTIFY_URL:}
-    # 商家转账（结算给卖家）：
-    # ① 必须先在「商户平台-产品中心-商家转账」申请开通，否则调用必失败；
-    # ② transfer-scene-id 是该笔转账用的场景（如 1000 现金营销 / 1001 佣金报酬），
-    #    申请通过后商户后台能看到可用场景值；
-    # ③ 场景报备信息（info_type 是场景下的**固定字段名**，不是自由文案）也一并配置。
-    # 未配置场景 ID 时服务照常启动，但确认收货后的结算会直接转人工（不会静默丢钱）。
-    transfer-scene-id: ${WX_TRANSFER_SCENE_ID:}
-    transfer-scene-info-type: ${WX_TRANSFER_SCENE_INFO_TYPE:}
-    transfer-scene-info-content: ${WX_TRANSFER_SCENE_INFO_CONTENT:}
-    # 多组报备（1005 佣金报酬要求两组：岗位类型/报酬说明），格式：类型=内容;类型=内容。
-    # 配了本项就优先使用，旧的两项单组配置仅在未配置时报备一组
-    transfer-scene-report-infos: ${WX_TRANSFER_SCENE_REPORT_INFOS:}
-    # 微信支付 API 域名，沙箱/演练环境可覆盖
-    api-base-url: ${WX_API_BASE_URL:https://api.mch.weixin.qq.com}
-
   # 火山引擎 Coding Plan：端点必须是 /api/coding/v3
   # 标准 /api/v3 对该订阅模型报 ModelNotOpen（原项目实测）
+  # 模型口径（2026-10-28 换）：doubao-seed-2-1-lite-260915 可关闭思考且支持图片输入，
+  # 纯文本实测 1.2s、带图 3.2s；旧 glm-5.3-flash 思考关不掉（400）、单次 9~14.5s 且无视觉能力。
   ai:
     base-url: ${AI_BASE_URL:https://ark.cn-beijing.volces.com/api/coding/v3}
     api-key: ${AI_API_KEY:}
-    model: ${AI_MODEL:glm-5.3-flash}
-    # glm-5.3-flash 默认带思考（reasoning_content），本地实测 4.6~7.1s、ECS 实测 ~9.3s；
-    # 且不支持 thinking.type=disabled（400）。8s 必超时，默认 15s 留足余量。
-    # 契约的「8s」指用户等待体验上限，由小程序侧请求超时控制（见接口说明书 §6.4 偏差）。
-    timeout-ms: ${AI_TIMEOUT_MS:15000}
+    model: ${AI_MODEL:doubao-seed-2-1-lite-260915}
+    # 带图请求含 base64 上传与模型推理，12s 足够；网关/模型抖动时宁可降级也不要占住 Tomcat 线程
+    timeout-ms: ${AI_TIMEOUT_MS:12000}

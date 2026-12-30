@@ -19,6 +19,9 @@ public class User {
     private byte[] phoneCipher;
     private String phoneHash;
     private String phoneTail;
+    /** v1.7 资料中心联系方式：发布商品时自动带入、缺项兜底 */
+    private String wechat;
+    private String qq;
     /** 0 正常 1 封禁 2 已注销 */
     private Integer status;
     /** 提醒总开关 1 开 0 关 */
@@ -100,6 +103,22 @@ public class User {
 
     public void setPhoneTail(String phoneTail) {
         this.phoneTail = phoneTail;
+    }
+
+    public String getWechat() {
+        return wechat;
+    }
+
+    public void setWechat(String wechat) {
+        this.wechat = wechat;
+    }
+
+    public String getQq() {
+        return qq;
+    }
+
+    public void setQq(String qq) {
+        this.qq = qq;
     }
 
     public Integer getStatus() {

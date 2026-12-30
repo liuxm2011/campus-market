@@ -6,9 +6,7 @@ import com.campusmarket.app.module.system.config.ConfigService;
 import com.campusmarket.app.module.system.school.School;
 import com.campusmarket.app.module.system.school.SchoolService;
 import com.campusmarket.app.module.system.school.SchoolVO;
-import com.campusmarket.app.module.trade.order.OrderMapper;
-import com.campusmarket.app.module.trade.refund.RefundMapper;
-import com.campusmarket.app.module.trade.settle.SettlementMapper;
+import com.campusmarket.app.module.wanted.WantedMapper;
 import com.campusmarket.app.support.crypto.ContactCipher;
 import com.campusmarket.app.web.auth.JwtUtil;
 import com.campusmarket.common.api.ErrorCode;
@@ -70,9 +68,7 @@ public class UserService {
     private final ConfigService configService;
     private final ProductMapper productMapper;
     private final FavoriteMapper favoriteMapper;
-    private final OrderMapper orderMapper;
-    private final SettlementMapper settlementMapper;
-    private final RefundMapper refundMapper;
+    private final WantedMapper wantedMapper;
     private final ContactCipher contactCipher;
     private final String phonePepper;
 
@@ -83,9 +79,7 @@ public class UserService {
                        ConfigService configService,
                        ProductMapper productMapper,
                        FavoriteMapper favoriteMapper,
-                       OrderMapper orderMapper,
-                       SettlementMapper settlementMapper,
-                       RefundMapper refundMapper,
+                       WantedMapper wantedMapper,
                        ContactCipher contactCipher,
                        @Value("${cm.crypto.phone-pepper:}") String phonePepper) {
         this.userMapper = userMapper;
@@ -95,9 +89,7 @@ public class UserService {
         this.configService = configService;
         this.productMapper = productMapper;
         this.favoriteMapper = favoriteMapper;
-        this.orderMapper = orderMapper;
-        this.settlementMapper = settlementMapper;
-        this.refundMapper = refundMapper;
+        this.wantedMapper = wantedMapper;
         this.contactCipher = contactCipher;
         this.phonePepper = phonePepper;
     }
@@ -193,23 +185,28 @@ public class UserService {
                 user.getNickname(),
                 user.getAvatar(),
                 user.getPhoneTail(),
+                // v1.7 资料中心联系方式（空串→null，前端判空统一）
+                nullToNull(user.getWechat()),
+                nullToNull(user.getQq()),
                 school,
                 user.hasPhone(),
                 user.getCreateTime(),
-                (int) userMapper.countSold(uid));
+                (int) userMapper.countSoldProducts(uid));
     }
 
     /**
-     * 我的主页四格数据（P16 overview，设计契约 FR-601）。
-     * 在售 = ct_product status=0；买入/卖出 = 订单数；收藏 = ct_favorite 行数。
+     * 我的主页四格数据（P16 overview）。
+     * 在售/已售出 = ct_product 状态计数；收藏 = ct_favorite 行数；求购 = 进行中的求购数。
+     * {@code boughtCount} 恒为 0，仅为兼容尚未升级的旧版小程序保留字段。
      */
     public UserVO.Overview overview(Long uid) {
         requireUser(uid);
         return new UserVO.Overview(
                 (int) productMapper.countOnSale(uid),
-                (int) orderMapper.countBought(uid),
-                (int) userMapper.countSold(uid),
-                (int) favoriteMapper.countByUser(uid));
+                0,
+                (int) userMapper.countSoldProducts(uid),
+                (int) favoriteMapper.countByUser(uid),
+                wantedMapper.countActive(uid));
     }
 
     /**
@@ -248,8 +245,8 @@ public class UserService {
         return new UserVO.PhoneBindResult(phoneTail, true);
     }
 
-    /** 更新资料（API-A04）。两个字段都可空，但都不传就等于白调一次，直接放行不改任何东西 */
-    public void updateProfile(Long uid, String nickname, String avatar) {
+    /** 更新资料（API-A04）。昵称/头像/微信/QQ 均可空；全空等于白调，直接放行不改任何东西 */
+    public void updateProfile(Long uid, String nickname, String avatar, String wechat, String qq) {
         requireUser(uid);
 
         String finalNickname = null;
@@ -272,7 +269,33 @@ public class UserService {
             finalAvatar = avatar.trim();
         }
 
-        if (finalNickname == null && finalAvatar == null) {
+        // v1.7 联系方式：null 不改；"" 清空；非空按规则校验后写入
+        String finalWechat = null;
+        if (wechat != null) {
+            String trimmed = wechat.trim();
+            if (!trimmed.isEmpty()) {
+                if (trimmed.length() > 64) {
+                    throw BizException.paramInvalid("微信号过长");
+                }
+                finalWechat = trimmed;
+            } else {
+                finalWechat = "";
+            }
+        }
+        String finalQq = null;
+        if (qq != null) {
+            String trimmed = qq.trim();
+            if (!trimmed.isEmpty()) {
+                if (!trimmed.matches("^\\d{5,12}$")) {
+                    throw BizException.paramInvalid("请填写正确的 QQ 号");
+                }
+                finalQq = trimmed;
+            } else {
+                finalQq = "";
+            }
+        }
+
+        if (finalNickname == null && finalAvatar == null && finalWechat == null && finalQq == null) {
             return;
         }
         // 只更新传了的字段：用现有值兜底，避免「只改头像把昵称清空」
@@ -280,6 +303,11 @@ public class UserService {
         userMapper.updateProfile(uid,
                 finalNickname != null ? finalNickname : current.getNickname(),
                 finalAvatar != null ? finalAvatar : current.getAvatar());
+        if (finalWechat != null || finalQq != null) {
+            userMapper.updateContact(uid,
+                    finalWechat != null ? finalWechat : current.getWechat(),
+                    finalQq != null ? finalQq : current.getQq());
+        }
     }
 
     /** 提醒总开关（API-M 系列共用，D16 落库而非 Redis） */
@@ -293,10 +321,8 @@ public class UserService {
     /**
      * 注销账号（API-A08）。
      *
-     * <p>前置校验三条（任一命中即拒绝）：进行中订单（1105）、未到账结算（1106）、
-     * 处理中退款（1105）。注销只脱敏用户行，商品/订单/结算全部保留——法定留存，
-     * 且对方历史订单要能正常展示；但<b>在售商品必须批量下架</b>，否则买家还能继续
-     * 下单给一个已注销账号。
+     * <p>纯信息撮合模式不再有进行中订单/结算/退款，因此只剩协议确认与在售商品下架。
+     * 用户行脱敏后，商品与求购历史保留，便于对方回查。
      *
      * @param confirmText 必须精确等于「注销」，防误触与脚本误调
      */
@@ -305,15 +331,6 @@ public class UserService {
         requireUser(uid);
         if (confirmText == null || !"注销".equals(confirmText.trim())) {
             throw BizException.paramInvalid("请输入「注销」以确认");
-        }
-        if (userMapper.countActiveOrders(uid) > 0) {
-            throw new BizException(ErrorCode.ACCOUNT_HAS_ACTIVE_ORDER);
-        }
-        if (settlementMapper.countPendingBySeller(uid) > 0) {
-            throw new BizException(ErrorCode.ACCOUNT_HAS_PENDING_SETTLE);
-        }
-        if (refundMapper.countActiveByUser(uid) > 0) {
-            throw new BizException(ErrorCode.ACCOUNT_HAS_ACTIVE_ORDER);
         }
         productMapper.offShelfOnSaleBySeller(uid);
         // openid 改写释放唯一键：同微信再登录会建新号，旧号数据不复活
@@ -329,18 +346,13 @@ public class UserService {
      */
     @Transactional
     public UserVO.SwitchSchoolResult switchSchool(Long uid, Integer schoolId) {
-        User user = requireUser(uid);
+        requireUser(uid);
         School school = schoolService.requireSelectable(schoolId);
 
         userMapper.updateSchool(uid, schoolId);
 
-        long activeOrders = userMapper.countActiveOrders(uid);
-        String tip = activeOrders > 0
-                ? "你有 " + activeOrders + " 个进行中的订单，不受切校影响"
-                : null;
-
         String token = jwtUtil.issue(uid, schoolId);
-        return new UserVO.SwitchSchoolResult(token, SchoolVO.Brief.from(school), activeOrders > 0, tip);
+        return new UserVO.SwitchSchoolResult(token, SchoolVO.Brief.from(school), false, null);
     }
 
     // ---------------------------------------------------------------- 协议
@@ -362,6 +374,11 @@ public class UserService {
     }
 
     // ------------------------------------------------------------------ 内部
+
+    /** 空串视为 null（ct_user 默认 ''，前端判空统一为 null） */
+    private String nullToNull(String s) {
+        return (s == null || s.isBlank()) ? null : s;
+    }
 
     /** 生成随机昵称（长度 3-6 字，落在 2-20 字的昵称校验区间内） */
     private String randomNickname() {

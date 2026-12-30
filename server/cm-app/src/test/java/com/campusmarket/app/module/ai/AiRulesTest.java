@@ -1,5 +1,6 @@
 package com.campusmarket.app.module.ai;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -13,7 +14,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class AiRulesTest {
 
     private String extract(String raw) throws Exception {
-        AiService service = new AiService(null, null, null, null, null);
+        AiService service = new AiService(null, null, null, null, new ObjectMapper(),
+                "/data/mk/upload", "/mk/upload/");
         Method m = AiService.class.getDeclaredMethod("extractJson", String.class);
         m.setAccessible(true);
         return (String) m.invoke(service, raw);

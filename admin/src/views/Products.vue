@@ -5,8 +5,8 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, qs } from '../api'
 import { showErr } from '../err'
 
-const STATUS = { 0: '在售', 1: '已下架', 2: '交易中', 3: '已售出', 4: '违规下架', 5: '已删除' }
-const STATUS_TYPE = { 0: 'success', 1: 'info', 2: 'warning', 3: 'info', 4: 'danger', 5: 'info' }
+const STATUS = { 0: '在售', 1: '已下架', 3: '已售出', 4: '违规下架', 5: '已删除' }
+const STATUS_TYPE = { 0: 'success', 1: 'info', 3: 'info', 4: 'danger', 5: 'info' }
 
 const loading = ref(false)
 const rows = ref([])

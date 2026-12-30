@@ -116,7 +116,7 @@ function doLogin() {
         // 首次静默登录视为同意（协议页在「设置-用户协议」可随时查看，注销入口保留）
         rawRequest('POST', '/auth/login', { code: r.code, agreementAccepted: true }, '')
           .then(res => {
-            const body = res.data
+            const body = res.data || {}
             if (res.statusCode === 200 && body.code === 0) {
               app().setToken(body.data.token)
               // v1.3：记录「用户主动完成过登录流程」——由登录页调用 doLogin 时传入
@@ -134,7 +134,7 @@ function doLogin() {
               }
               resolve(body.data.token)
             } else {
-              reject(body)
+              reject({ ...body, message: body.msg || body.message || '登录失败，请重试' })
             }
           })
           .catch(reject)
@@ -349,7 +349,7 @@ function toQuery(data) {
   return pairs.length ? '?' + pairs.join('&') : ''
 }
 
-/** 文件上传（三处页面共用：凭证/退款/发布）：走 wx.uploadFile，手动带 token 与 JSON 解析 */
+/** 文件上传（页面共用：发布商品、发布求购、AI 帮写）：走 wx.uploadFile，手动带 token 与 JSON 解析 */
 function upload(filePath) {
   return new Promise((resolve, reject) => {
     wx.uploadFile({
@@ -360,7 +360,9 @@ function upload(filePath) {
       success: res => {
         try {
           const body = JSON.parse(res.data)
-          body.code === 0 ? resolve(body.data) : reject(body)
+          body.code === 0
+            ? resolve(body.data)
+            : reject({ ...body, message: body.msg || body.message || '上传失败' })
         } catch (e) {
           reject({ code: -1, message: '上传响应异常' })
         }
@@ -370,6 +372,11 @@ function upload(filePath) {
   })
 }
 
+/** 非跳转的登录态判断：用于「先提示、再引导登录」的交互（发布求购入口） */
+function isLoggedIn() {
+  return !!app().globalData.token && isExplicitLogged()
+}
+
 /**
  * 导出清单。**每个符号只出现一次**（2026-10-27 这里曾因粘贴事故出现
  * `... imgUrl }healExplicitFlag, imgUrl, AUTH_STORAGE_KEYS }` 的残尾，
@@ -377,6 +384,6 @@ function upload(filePath) {
  */
 module.exports = {
   api, anon, doLogin, explicitLogin, ensureAuth, requireLogin, consumeAfterLogin,
-  upload, isExplicitLogged, clearAuth, markLogged, resetPhoneCheck, healExplicitFlag,
+  upload, isExplicitLogged, isLoggedIn, clearAuth, markLogged, resetPhoneCheck, healExplicitFlag,
   imgUrl, AUTH_STORAGE_KEYS
 }

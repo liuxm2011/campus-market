@@ -63,10 +63,16 @@ public interface FavoriteMapper {
      *
      * <p>join {@code ct_product} 是 INNER JOIN：商品被物理删除（正常不会，都是逻辑删）
      * 时收藏行就成了孤儿，不展示即可，比 LEFT JOIN 出来一行全 null 更干净。
+     *
+     * <p><b>{@code f.id AS favorite_id} 是游标必需列</b>：排序键是
+     * {@code f.create_time DESC, f.id DESC}，翻页条件比较的也是 {@code f.id}，
+     * 所以游标必须带收藏行 id。而 {@code p.id}（商品 id，返回给前端跳转用）与
+     * {@code f.id} 是两个完全不同的 id 域，绝不能拿后者当前的游标值去比前者。
      */
     @Select("""
             <script>
             SELECT p.id, p.title, p.price, p.cover_url, p.status, p.cond_level,
+                   f.id AS favorite_id,
                    f.price_on_favorite, f.create_time AS favorited_at
             FROM ct_favorite f
             JOIN ct_product p ON p.id = f.product_id

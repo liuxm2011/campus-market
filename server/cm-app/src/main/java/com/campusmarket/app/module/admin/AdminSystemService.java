@@ -200,7 +200,15 @@ public class AdminSystemService {
      * **按键名判断，不是按值**：把费率改成 5 会让全部交易金额计算崩坏，必须在入口挡住。
      */
     private void validateValueType(String key, String valueType, String value) {
-        if (value == null || value.isBlank()) {
+        if (value == null) {
+            throw BizException.paramInvalid("配置值不能为空");
+        }
+        // 敏感词表允许清空（空值 = 只保留代码内置词表），但要限长、限单字词
+        if ("mk.product.sensitive.words".equals(key)) {
+            validateSensitiveWords(value);
+            return;
+        }
+        if (value.isBlank()) {
             throw BizException.paramInvalid("配置值不能为空");
         }
         try {
@@ -228,6 +236,33 @@ public class AdminSystemService {
             throw e;
         } catch (NumberFormatException e) {
             throw BizException.paramInvalid("配置值与类型 " + valueType + " 不匹配");
+        }
+    }
+
+    /**
+     * 敏感词表：分隔符同前端（逗号/顿号/分号/空白）；最多 200 个词、总长 2000 字。
+     * 单字词直接拒——「烟」这类单字会把全站正常文案误杀。
+     */
+    private void validateSensitiveWords(String value) {
+        String v = value.trim();
+        if (v.length() > 2000) {
+            throw BizException.paramInvalid("敏感词表最多 2000 字");
+        }
+        if (v.isEmpty()) {
+            return;
+        }
+        int count = 0;
+        for (String token : v.split("[，,、;；\\s]+")) {
+            String word = token.trim();
+            if (word.isEmpty()) {
+                continue;
+            }
+            if (word.length() < 2) {
+                throw BizException.paramInvalid("敏感词不能少于 2 个字：" + word);
+            }
+            if (++count > 200) {
+                throw BizException.paramInvalid("敏感词最多 200 个");
+            }
         }
     }
 

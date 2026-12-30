@@ -36,6 +36,8 @@ public class RateLimiter {
     public static final String SCENE_UPLOAD = "upload";
     public static final String SCENE_PRODUCT_PUBLISH = "product-publish";
     public static final String SCENE_PRODUCT_CONTACT = "product-contact";
+    /** 私密留言（v1.5）：按商品维度限流，key 拼 {@code productId}，见 ProductMessageService */
+    public static final String SCENE_PRODUCT_MESSAGE = "product-message";
     public static final String SCENE_LOGIN = "login";
 
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("yyyyMMdd");

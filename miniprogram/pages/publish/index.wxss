@@ -103,7 +103,5 @@
 .ai-t { font-size: 29rpx; font-weight: 750; }
 .ai-s, .pub-rule { color: var(--hint); font-size: 24rpx; }
 .ai-ic { width: 40rpx; height: 40rpx; color: var(--primary); }
-.settle { margin-top: 16rpx; padding: 10rpx 18rpx; border-radius: 12rpx; background: var(--soft); }
-.kv.total .v { color: var(--primary); }
 .meetwrap { margin-top: 18rpx; }
 .pub-rule { margin-top: 22rpx; }

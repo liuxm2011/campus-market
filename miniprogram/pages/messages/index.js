@@ -1,13 +1,22 @@
 const { api, requireLogin } = require('../../utils/request')
 const fmt = require('../../utils/fmt')
-const { resolveTargetPath } = require('../../utils/order-route')
+const { ROUTES } = require('../../utils/routes')
 const app = getApp()
 
-const TYPE_NAMES = { TRADE: '交易', SYSTEM: '系统', ALERT: '提醒' }
+const TYPE_NAMES = { TRADE: '业务', SYSTEM: '系统', ALERT: '提醒' }
 const TYPES = [
   { id: '', name: '全部' },
   ...Object.entries(TYPE_NAMES).map(([id, name]) => ({ id, name }))
 ]
+
+function resolveNoticePath(targetPath) {
+  if (!targetPath || typeof targetPath !== 'string') return ''
+  const path = targetPath.trim()
+  if (!path.startsWith('/pages/')) return ''
+  if (path.startsWith(ROUTES.product) || path.startsWith(ROUTES.wanted)) return path
+  if (path.startsWith('/pages/my-listings/') || path.startsWith('/pages/favorites/') || path.startsWith('/pages/settings/')) return path
+  return ''
+}
 
 function formatNotice(notice) {
   const typeText = TYPE_NAMES[notice.type] || TYPES[Number(notice.type)]?.name || '通知'
@@ -99,7 +108,7 @@ Page({
       await api.post(`/messages/${id}/read`)
       this.setData({ list: this.data.list.map(item => String(item.id) === String(id) ? { ...item, isRead: true } : item) })
       this.loadUnread()
-      const url = resolveTargetPath(targetpath)
+      const url = resolveNoticePath(targetpath)
       if (url) wx.navigateTo({ url, fail: () => this.refresh() })
     } catch (err) {
       wx.showToast({ title: err.message || '操作失败', icon: 'none' })

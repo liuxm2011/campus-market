@@ -1,6 +1,11 @@
 # 二手商品微信商家支付流程迁移方案（MagicSenior → campus-market）
 
-- 状态：**待确认（本阶段不改任何业务代码）**
+> ## ⛔ 已废弃（2026-10-28）
+>
+> 本方案随**纯信息撮合改造（v1.2）**整体作废：平台改为「只撮合、不经手资金」，订单 / 支付 / 退款 / 结算 / 收款授权全部下线，相关代码、配置与 7 张表已删除（Flyway `V9__remove_trade_domain.sql`）。
+> 本文件仅作历史存档，**不得据此恢复支付能力**。新口径见 `document/api/06_接口设计说明书_campus-market_v1.0.md`（v1.2）与 `document/database/05_数据库设计说明书_campus-market_v1.0.md`（v1.2）。
+
+- 状态：~~待确认~~ **已废弃（v1.2 交易域下线）**
 - 版本：v1.0 / 2026-10-27
 - 源项目：`/Users/lx/IdeaProjects/magic-senior`
 - 目标项目：`/Users/lx/IdeaProjects/campus-market`

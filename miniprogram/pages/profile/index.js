@@ -1,12 +1,10 @@
 const { api, isExplicitLogged, requireLogin, healExplicitFlag, consumeAfterLogin } = require('../../utils/request')
-const fmt = require('../../utils/fmt')
 const app = getApp()
 
 Page({
   data: {
     me: {},
     overview: {},
-    income: null,        // 收入卡（C7）：pendingAmount / totalArrived
     demoMode: false,
     loading: true,
     isLogged: false
@@ -69,23 +67,20 @@ Page({
   load() {
     Promise.all([
       api.get('/user/me'),
-      api.get('/user/overview'),
-      // 收入卡（p16 .income）：Summary 契约 totalArrived/pendingAmount；失败静默不挡页面
-      api.get('/settlements/summary').catch(() => null)
-    ]).then(([me, overview, summary]) => {
+      api.get('/user/overview')
+    ]).then(([me, overview]) => {
       const o = {
         onSale: overview.onSaleCount || 0,
-        favorites: overview.favoriteCount || 0
+        sold: overview.soldCount || 0,
+        favorites: overview.favoriteCount || 0,
+        ...(overview.wantedCount != null ? { activeWanted: overview.wantedCount } : {})
       }
       this.setData({
         me,
         overview: o,
-        income: summary && Number(summary.pendingAmount) > 0 ? {
-          pendingText: fmt.money(summary.pendingAmount)
-        } : null,
         loading: false
       })
-      this.loadWantedCount()
+      if (overview.wantedCount == null) this.loadWantedCount()
     }).catch(() => {
       this.setData({ loading: false })
     })
@@ -103,14 +98,10 @@ Page({
   goSchool() {
     wx.navigateTo({ url: '/pages/school-select/index?from=profile' })
   },
-  goOrders() {
-    wx.navigateTo({ url: '/pages/my-orders/index' })
-  },
-  goListings() {
-    wx.navigateTo({ url: '/pages/my-listings/index' })
-  },
-  goIncome() {
-    wx.navigateTo({ url: '/pages/my-income/index' })
+  goListings(e) {
+    const status = (e && e.currentTarget && e.currentTarget.dataset.status) || ''
+    const url = status ? `/pages/my-listings/index?status=${status}` : '/pages/my-listings/index'
+    wx.navigateTo({ url })
   },
   goFavorites() {
     wx.navigateTo({ url: '/pages/favorites/index' })

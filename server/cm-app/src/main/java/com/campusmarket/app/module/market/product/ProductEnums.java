@@ -15,11 +15,15 @@ public final class ProductEnums {
     private ProductEnums() {
     }
 
-    /** {@code ct_product.status}：0在售 1已下架 2交易中 3已售出 4违规下架 5已删除 */
+    /**
+     * {@code ct_product.status}：0在售 1已下架 3已售出 4违规下架 5已删除。
+     *
+     * <p>纯信息撮合模式已移除「交易中(2)」：平台不经手资金，商品要么可联系、要么已成交。
+     * 历史数据中的 2 由 Flyway V9 回填为 1（已下架），因此这里不再保留该码值。
+     */
     public enum Status {
         ON_SALE(0, "在售"),
         OFF_SHELF(1, "已下架"),
-        TRADING(2, "交易中"),
         SOLD(3, "已售出"),
         VIOLATED(4, "违规下架"),
         DELETED(5, "已删除");
@@ -53,12 +57,11 @@ public final class ProductEnums {
             return DELETED;
         }
 
-        /** 买家看到的「不可购买原因」；{@code null} 表示可以买 */
-        public String buyBlockedReason() {
+        /** 买家看到的「不可联系卖家原因」；{@code null} 表示可以联系 */
+        public String contactBlockedReason() {
             return switch (this) {
                 case ON_SALE -> null;
                 case SOLD -> "已售出";
-                case TRADING -> "他人正在交易中";
                 case OFF_SHELF -> "已下架";
                 case VIOLATED, DELETED -> "已下架或删除";
             };

@@ -25,12 +25,6 @@ const config = {
   /** 订阅消息模板 ID（公众平台 → 订阅消息 → 我的模板；提审前替换占位，T1） */
   SUBSCRIBE_TMPL_PRICE_DROP: 'REPLACE_WITH_REAL_TEMPLATE_ID',
 
-  /** 微信支付商户号（wx.requestMerchantTransfer 必填，与后端 WX_MCH_ID 一致） */
-  MCH_ID: '1707684859',
-
-  /** 小程序 AppID（wx.requestMerchantTransfer 必填，与后端 WX_APPID 一致） */
-  APPID: 'wx58e0b2c3308470af',
-
   /** 用户协议版本（与后端 ct_user.agreement_version 对齐） */
   AGREEMENT_VERSION: 'v1.0'
 }

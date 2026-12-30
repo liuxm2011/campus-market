@@ -27,7 +27,6 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -38,19 +37,20 @@ import java.util.concurrent.Executor;
 import java.util.regex.Pattern;
 
 /**
- * 商品域：发布、编辑、上下架、删除、列表、搜索、详情、联系方式。
+ * 商品域：发布、编辑、上下架、标记已售出、删除、列表、搜索、详情、联系方式。
  *
- * <p>这个类承载了接口说明书 §4.3 的 P02–P05、P09–P13。放在一个类里是有意的：
- * 「商品能不能被编辑」「降价后能不能上首页」这类规则彼此纠缠，拆到多个 Service 后
+ * <p>这个类承载了接口说明书 §4.3 的 P02–P05、P09–P14。放在一个类里是有意的：
+ * 「商品能不能被编辑」「能不能重新上架」这类规则彼此纠缠，拆到多个 Service 后
  * 每条规则都要跨文件确认，反而更容易漏。收藏与分享在 {@code FavoriteService}（它们的表是另一组）。
+ *
+ * <p>纯信息撮合模式下平台不经手资金：详情页只提供「联系卖家」，成交与否由买卖双方线下自行完成。
  *
  * <p>三条贯穿全类的纪律：
  * <ol>
  *   <li><b>{@code schoolId} 只从 token 取</b>，请求体里传了也忽略——这是数据边界（BR-07）。</li>
- *   <li><b>价格下限每次都要现算</b>（{@link ConfigService#minProductPrice}），不能缓存到字段：
- *       运营改了费率后，老商品的下单也要按新下限校验（接口说明书 §4.3 P09 最后一条）。</li>
- *   <li><b>状态变更一律 CAS</b>（{@code WHERE status = ?}），影响 0 行就回 {@code 3002}。
- *       「先查状态再 UPDATE」在并发下会双写成功，这是订单重复确认的经典成因。</li>
+ *   <li><b>价格只校验大于 0</b>：平台不抽成，也不再设置最低可售价。</li>
+ *   <li><b>状态变更一律 CAS</b>（{@code WHERE status = ?}），影响 0 行就回 {@code 2009}。
+ *       「先查状态再 UPDATE」在并发下会双写成功。</li>
  * </ol>
  */
 @Service
@@ -89,7 +89,6 @@ public class ProductService {
     private final CursorCodec cursorCodec;
     private final StringRedisTemplate redis;
     private final Executor bizExecutor;
-    private final com.campusmarket.app.module.trade.auth.TransferAuthService transferAuthService;
 
     public ProductService(ProductMapper productMapper,
                           ProductImageMapper productImageMapper,
@@ -102,8 +101,7 @@ public class ProductService {
                           ContactCipher contactCipher,
                           CursorCodec cursorCodec,
                           StringRedisTemplate redis,
-                          @Qualifier(AsyncConfig.BIZ_EXECUTOR) Executor bizExecutor,
-                          com.campusmarket.app.module.trade.auth.TransferAuthService transferAuthService) {
+                          @Qualifier(AsyncConfig.BIZ_EXECUTOR) Executor bizExecutor) {
         this.productMapper = productMapper;
         this.productImageMapper = productImageMapper;
         this.favoriteMapper = favoriteMapper;
@@ -116,7 +114,6 @@ public class ProductService {
         this.cursorCodec = cursorCodec;
         this.redis = redis;
         this.bizExecutor = bizExecutor;
-        this.transferAuthService = transferAuthService;
     }
 
     // ================================================================== 发布
@@ -131,10 +128,8 @@ public class ProductService {
     public ProductVO.CreateResult create(Long sellerId, Integer tokenSchoolId, ProductRequest request) {
         int schoolId = requireSchoolId(tokenSchoolId);
         requirePhone(sellerId);
-        // 发布前强门槛：未完成微信免确认收款授权不允许发布（支付未启用的开发环境自动放行）
-        transferAuthService.requireAuthorized(sellerId);
 
-        Validated v = validate(request, true);
+        Validated v = validate(request, true, sellerId);
 
         contentGuard.assertClean(v.title, v.description, v.meetPlace, v.wechat, v.qq);
 
@@ -181,13 +176,29 @@ public class ProductService {
         }
 
         // 编辑同样过机审：改标题塞违禁词是最常见的绕过方式
-        Validated v = validate(request, false);
+        Validated v = validate(request, false, sellerId);
         contentGuard.assertClean(v.title, v.description, v.meetPlace, v.wechat, v.qq);
 
         Product update = new Product();
         update.setId(existing.getId());
         update.setSellerId(sellerId);
         applyValidated(update, v);
+
+        if (v.contactDecryptFailed()) {
+            // 资料里的绑定手机号解不开 → validate 里 phone 为 null → applyValidated 会算出 null 密文，
+            // 而 updateContent 对 contact_phone_cipher / contact_phone_tail 是**无条件**覆盖，
+            // 直接写就会把库里已有密文抹成 NULL（用户什么都没改却丢了数据）。
+            // 这里补读一次完整行，把原密文/原尾号原样回写，语义上等于「这两列不改」。
+            // selectHeader 不含密文列，所以必须走 selectById；只在解密失败这条罕见路径上多一次主键查询。
+            Product original = productMapper.selectById(productId);
+            if (original == null) {
+                // 同一个事务里刚被 requireOwnProduct 读到，理论上不可能；真出现说明行已被并发删除，
+                // 此时宁可报「商品不存在」也不能把密文写成 NULL
+                throw new BizException(ErrorCode.PRODUCT_NOT_FOUND);
+            }
+            update.setContactPhoneCipher(original.getContactPhoneCipher());
+            update.setContactPhoneTail(original.getContactPhoneTail());
+        }
 
         if (v.imageUrls.isEmpty()) {
             // 没传图片：保留原封面与数量，避免 updateContent 把 cover_url 清空
@@ -210,19 +221,20 @@ public class ProductService {
     // ============================================================ 上下架/删除
 
     /**
-     * 上架（API-P11）。{@code OFF_SHELF → ON_SALE}，并在上架时重新校验价格下限：
-     * 运营可能在下架期间调高了最低可售价，老商品原价已经不合格。
+     * 上架（API-P11）。{@code 已下架/已售出 → 在售}。
+     *
+     * <p>平台不再校验最低可售价：纯信息撮合模式下价格由买卖双方线下商定，平台不做门槛。
      */
     public ProductVO.StatusResult onShelf(Long sellerId, Long productId) {
         Product existing = requireOwnProduct(sellerId, productId);
-        if (existing.statusEnum() != ProductEnums.Status.OFF_SHELF) {
-            throw new BizException(ErrorCode.ORDER_STATUS_ILLEGAL, "只有已下架的商品可以重新上架");
+        ProductEnums.Status status = existing.statusEnum();
+        if (status != ProductEnums.Status.OFF_SHELF && status != ProductEnums.Status.SOLD) {
+            throw new BizException(ErrorCode.PRODUCT_STATUS_ILLEGAL, "只有已下架或已售出的商品可以重新上架");
         }
-        assertPriceAtLeastMin(existing.getPrice());
 
         if (productMapper.casOnShelf(productId, sellerId) == 0) {
             // 走到这里说明并发下已被别的请求改过（例如同时删除）
-            throw new BizException(ErrorCode.ORDER_STATUS_ILLEGAL, "商品状态已变化，请刷新");
+            throw new BizException(ErrorCode.PRODUCT_STATUS_ILLEGAL, "商品状态已变化，请刷新");
         }
         return new ProductVO.StatusResult(ProductEnums.Status.ON_SALE.name(),
                 ProductEnums.Status.ON_SALE.label());
@@ -231,25 +243,42 @@ public class ProductService {
     public ProductVO.StatusResult offShelf(Long sellerId, Long productId) {
         Product existing = requireOwnProduct(sellerId, productId);
         if (existing.statusEnum() != ProductEnums.Status.ON_SALE) {
-            // 交易中/已售出不允许下架：订单已经锁定了这件商品
-            throw new BizException(ErrorCode.ORDER_STATUS_ILLEGAL, "当前状态不能下架");
+            throw new BizException(ErrorCode.PRODUCT_STATUS_ILLEGAL, "只有在售的商品可以下架");
         }
         if (productMapper.casOffShelf(productId, sellerId) == 0) {
-            throw new BizException(ErrorCode.ORDER_STATUS_ILLEGAL, "商品状态已变化，请刷新");
+            throw new BizException(ErrorCode.PRODUCT_STATUS_ILLEGAL, "商品状态已变化，请刷新");
         }
         return new ProductVO.StatusResult(ProductEnums.Status.OFF_SHELF.name(),
                 ProductEnums.Status.OFF_SHELF.label());
     }
 
-    /** 删除（API-P12）：逻辑删除。交易中/已售出拒绝，否则历史订单会指向一个「不存在」的商品 */
-    public void delete(Long sellerId, Long productId) {
+    /**
+     * 标记已售出（API-P14）。{@code 在售/已下架 → 已售出}。
+     *
+     * <p>平台不感知真实成交，由卖家自行声明；标记后可随时重新上架。
+     */
+    public ProductVO.StatusResult markSold(Long sellerId, Long productId) {
         Product existing = requireOwnProduct(sellerId, productId);
         ProductEnums.Status status = existing.statusEnum();
-        if (status == ProductEnums.Status.TRADING || status == ProductEnums.Status.SOLD) {
-            throw new BizException(ErrorCode.PRODUCT_DELETE_FORBIDDEN);
+        if (status != ProductEnums.Status.ON_SALE && status != ProductEnums.Status.OFF_SHELF) {
+            throw new BizException(ErrorCode.PRODUCT_STATUS_ILLEGAL, "当前状态不能标记为已售出");
+        }
+        if (productMapper.casMarkSold(productId, sellerId) == 0) {
+            throw new BizException(ErrorCode.PRODUCT_STATUS_ILLEGAL, "商品状态已变化，请刷新");
+        }
+        log.info("商品标记售出 uid={} pid={}", sellerId, productId);
+        return new ProductVO.StatusResult(ProductEnums.Status.SOLD.name(),
+                ProductEnums.Status.SOLD.label());
+    }
+
+    /** 删除（API-P12）：逻辑删除。除已删除外均可删除，卖家可随时收回自己的信息 */
+    public void delete(Long sellerId, Long productId) {
+        Product existing = requireOwnProduct(sellerId, productId);
+        if (existing.statusEnum() == ProductEnums.Status.DELETED) {
+            throw new BizException(ErrorCode.PRODUCT_DELETE_FORBIDDEN, "商品已删除");
         }
         if (productMapper.softDelete(productId, sellerId) == 0) {
-            throw new BizException(ErrorCode.ORDER_STATUS_ILLEGAL, "商品状态已变化，请刷新");
+            throw new BizException(ErrorCode.PRODUCT_STATUS_ILLEGAL, "商品状态已变化，请刷新");
         }
         log.info("商品删除 uid={} pid={}", sellerId, productId);
     }
@@ -259,10 +288,9 @@ public class ProductService {
     /**
      * 我的发布（API-P13）。
      *
-     * <p>{@code actions} 由服务端算，前端不再判断状态机。注意这里<b>不给「交易中」返回
-     * OFF_SHELF</b>：接口文档 §4.3 的示例里写了 {@code ["VIEW_ORDER","OFF_SHELF"]}，
-     * 但同一份文档的 P11 明确「TRADING/SOLD 不可下架（3002）」，示例与规则冲突。
-     * 这里以状态机为准，示例作为笔误处理（已记入偏差表）。
+     * <p>{@code actions} 由服务端算，前端不再判断状态机：
+     * 在售「编辑/下架/标记售出/分享」、已下架「编辑/上架/删除」、
+     * 已售出「重新上架/删除」、违规「删除」。
      */
     public ProductVO.MineResult mine(Long sellerId, String statusParam, String cursor, Integer limit) {
         int size = normalizeLimit(limit);
@@ -281,7 +309,6 @@ public class ProductService {
         boolean hasMore = rows.size() > size;
         List<ProductSummaryRow> page = hasMore ? rows.subList(0, size) : rows;
 
-        Map<Long, String> orderNos = loadActiveOrderNos(page);
         List<ProductVO.MineItem> items = new ArrayList<>(page.size());
         for (ProductSummaryRow row : page) {
             ProductEnums.Status st = ProductEnums.Status.of(row.getStatus());
@@ -294,8 +321,7 @@ public class ProductService {
                     st.label(),
                     intOf(row.getViewCount()),
                     intOf(row.getFavoriteCount()),
-                    actionsOf(st),
-                    st == ProductEnums.Status.TRADING ? orderNos.get(row.getId()) : null));
+                    actionsOf(st)));
         }
 
         String nextCursor = hasMore && !page.isEmpty() ? encodeMineCursor(page.get(page.size() - 1)) : null;
@@ -364,7 +390,9 @@ public class ProductService {
         Set<Long> favorites = loadFavoritedIds(uid, page);
         List<ProductVO.ListItem> items = page.stream().map(r -> toListItem(r, favorites)).toList();
 
-        long totalCount = productMapper.countSearch(schoolId, categoryId, pattern);
+        // total 必须和 selectFeed 用同一套筛选条件（价格区间/成色），否则「找到 N 件」虚高
+        long totalCount = productMapper.countSearch(schoolId, categoryId,
+                q.priceMin, q.priceMax, q.condLevels, pattern);
         // 转 int：全局把 Long.TYPE 序列化成字符串，total 必须是数字
         int total = totalCount > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) totalCount;
         String nextCursor = hasMore && !page.isEmpty()
@@ -436,13 +464,15 @@ public class ProductService {
                         row.getSellerJoinedAt() == null ? null : row.getSellerJoinedAt().toLocalDate(),
                         intOf(row.getSoldCount())),
                 row.getCreateTime(),
-                status.buyBlockedReason());
+                status.contactBlockedReason());
     }
 
     /**
      * 查看卖家联系方式（API-P05）。**唯一能拿到商品联系方式的接口**。
      *
-     * <p>频控 20 次/日（{@code mk.product.contact.daily.limit}，比求购宽松，因为详情页是高频页）。
+     * <p>频控双维度（v1.9，2026-11-13）：全局每日总额 {@code mk.product.contact.daily.limit}（200）
+     * + 单卖家每日 {@code mk.product.contact.per.seller.daily.limit}（100）——原来只按用户全局计数，
+     * 看不同卖家共用同一个额度，看 N 个卖家第 N+1 次就被拦；按联系人拆开后正常互不干扰。
      * 计数在解密之前做——失败的请求也该计入配额，否则可以靠异常绕过额度。
      */
     public ProductVO.Contact contact(Long uid, Long productId) {
@@ -458,7 +488,15 @@ public class ProductService {
             throw new BizException(ErrorCode.PRODUCT_NOT_FOUND);
         }
 
-        int dailyLimit = configService.getInt("mk.product.contact.daily.limit", 20);
+        int dailyLimit = configService.getInt("mk.product.contact.daily.limit", 200);
+        int perSellerLimit = configService.getInt("mk.product.contact.per.seller.daily.limit", 100);
+        // 单卖家维度先查（超限直接拦，不消耗全局配额）：同一卖家每天最多 perSellerLimit 次
+        if (!rateLimiter.tryAcquire(uid,
+                RateLimiter.SCENE_PRODUCT_CONTACT + ":seller:" + header.getSellerId(), perSellerLimit)) {
+            throw new BizException(ErrorCode.RATE_LIMITED,
+                    "今日联系该卖家次数已用完（每天 " + perSellerLimit + " 次）");
+        }
+        // 全局维度：每日总额 dailyLimit 次
         if (!rateLimiter.tryAcquire(uid, RateLimiter.SCENE_PRODUCT_CONTACT, dailyLimit)) {
             throw new BizException(ErrorCode.RATE_LIMITED,
                     "今日查看联系方式次数已用完（每天 " + dailyLimit + " 次）");
@@ -486,7 +524,7 @@ public class ProductService {
      *
      * @param isCreate 发布时图片必填；编辑时 {@code images == null} 合法（表示不改）
      */
-    private Validated validate(ProductRequest request, boolean isCreate) {
+    private Validated validate(ProductRequest request, boolean isCreate, Long uid) {
         if (request == null) {
             throw BizException.paramInvalid("请求内容为空");
         }
@@ -520,7 +558,7 @@ public class ProductService {
         }
 
         BigDecimal price = parseMoney(request.price(), "售价");
-        assertPriceAtLeastMin(price);
+        assertPriceValid(price);
 
         BigDecimal origPrice = parseMoney(request.origPrice(), "购入价");
         if (origPrice != null && origPrice.compareTo(BigDecimal.ZERO) <= 0) {
@@ -549,6 +587,35 @@ public class ProductService {
         String phone = trimToNull(contact.phone());
         String wechat = trimToNull(contact.wechat());
         String qq = trimToNull(contact.qq());
+        // v1.7 资料中心兜底：未填的项自动从用户资料补齐——
+        // 手机号取已绑定号（密文解密，用户无需再填）；微信/QQ 取 ct_user 资料值；
+        // 补齐后的微信/QQ 同步写回资料（下次发布自动带入）
+        boolean contactDecryptFailed = false;
+        if (uid != null) {
+            com.campusmarket.app.module.system.user.User u = userMapper.selectById(uid);
+            if (u != null) {
+                if (phone == null && u.hasPhone() && u.getPhoneCipher() != null) {
+                    // 与 contact() 同款兜底：密钥轮换/密文损坏时 decrypt 抛 IllegalStateException
+                    // （不是 BizException），不捕获会被全局兜成 1006，让整个发布/编辑 500。
+                    // 解不开就当「资料里没有手机号」，继续走后面「至少填一种联系方式」的分支。
+                    try {
+                        phone = contactCipher.decrypt(u.getPhoneCipher());
+                    } catch (IllegalStateException e) {
+                        // 标记「本次是解密失败而非用户没填手机号」：编辑时据此保留库里原密文，
+                        // 否则会把已有密文覆盖成 NULL（改前是 500 数据不动，改后变成白丢数据）
+                        contactDecryptFailed = true;
+                        // 只记 uid，不打印密文原文或明文手机号
+                        log.error("用户绑定手机号解密失败 uid={}", uid, e);
+                    }
+                }
+                if (wechat == null) {
+                    wechat = trimToNull(u.getWechat());
+                }
+                if (qq == null) {
+                    qq = trimToNull(u.getQq());
+                }
+            }
+        }
         if (phone == null && wechat == null && qq == null) {
             throw BizException.paramInvalid("请至少填写一种联系方式");
         }
@@ -561,9 +628,17 @@ public class ProductService {
         if (qq != null && !qq.matches("^\\d{5,12}$")) {
             throw BizException.paramInvalid("请填写正确的 QQ 号");
         }
+        // 写回资料中心（null 项保持资料原值；有值项沉淀，跨商品复用）
+        // 两项都为 null 时不能调用：updateContact 的动态 SQL 两个 <if> 全不成立，
+        // MyBatis 的 <set> 不输出 SET，最终生成「UPDATE ct_user WHERE id=?」这种缺 SET
+        // 的非法语句，MySQL 直接语法报错 → 接口 500（编辑时联系方式不回显、资料又只绑
+        // 了手机号时必然命中）。与 UserService.updateProfile 判空口径保持一致。
+        if (uid != null && (wechat != null || qq != null)) {
+            userMapper.updateContact(uid, wechat, qq);
+        }
 
         return new Validated(title, description, request.categoryId(), cond, price, origPrice,
-                delivery, meetPlace, imageUrls, phone, wechat, qq);
+                delivery, meetPlace, imageUrls, phone, wechat, qq, contactDecryptFailed);
     }
 
     /** 图片 URL 归一化：去重、校验前缀、数量上下限；编辑时允许空数组表示「不改」 */
@@ -610,22 +685,13 @@ public class ProductService {
         return url.startsWith(UPLOAD_PREFIX) && !url.contains("..") && url.length() <= 255;
     }
 
-    /**
-     * 价格下限校验。低于下限时把 {@code minPrice} 放进 {@code data}，
-     * 前端可以直接把输入框改成这个值，不必自己算。
-     */
-    private void assertPriceAtLeastMin(BigDecimal price) {
+    /** 售价只校验大于 0：平台不抽成，也不再设置最低可售价 */
+    private void assertPriceValid(BigDecimal price) {
         if (price == null) {
             throw BizException.paramInvalid("请填写售价");
         }
         if (price.compareTo(BigDecimal.ZERO) <= 0) {
             throw BizException.paramInvalid("售价需大于 0");
-        }
-        BigDecimal min = configService.minProductPrice();
-        if (price.compareTo(min) < 0) {
-            throw BizException.withPayload(ErrorCode.PRODUCT_PRICE_TOO_LOW,
-                    "售价不能低于 ¥" + min.toPlainString(),
-                    Map.of("minPrice", min.toPlainString()));
         }
     }
 
@@ -712,17 +778,15 @@ public class ProductService {
         return new HashSet<>(favoriteMapper.selectFavoritedIds(uid, ids));
     }
 
-    private Map<Long, String> loadActiveOrderNos(List<ProductSummaryRow> rows) {
-        if (rows.isEmpty()) {
-            return Map.of();
-        }
-        List<Long> ids = rows.stream().map(ProductSummaryRow::getId).toList();
-        List<ProductMapper.ActiveOrderRow> orders = productMapper.selectActiveOrders(ids);
-        Map<Long, String> map = new HashMap<>(orders.size() * 2);
-        for (ProductMapper.ActiveOrderRow row : orders) {
-            map.putIfAbsent(row.getProductId(), row.getOrderNo());
-        }
-        return map;
+    /** 「我的发布」的 action 集合，前端只按字符串渲染按钮，不判断状态机 */
+    private static List<String> actionsOf(ProductEnums.Status status) {
+        return switch (status) {
+            case ON_SALE -> List.of("EDIT", "OFF_SHELF", "MARK_SOLD", "SHARE");
+            case OFF_SHELF -> List.of("EDIT", "ON_SHELF", "DELETE");
+            case SOLD -> List.of("RELIST", "DELETE");
+            case VIOLATED -> List.of("DELETE");
+            case DELETED -> List.of();
+        };
     }
 
     private ProductVO.ListItem toListItem(ProductSummaryRow row, Set<Long> favorites) {
@@ -749,23 +813,11 @@ public class ProductService {
         return orig;
     }
 
-    /** 「我的发布」的 action 集合，前端只按字符串渲染按钮，不判断状态机 */
-    private static List<String> actionsOf(ProductEnums.Status status) {
-        return switch (status) {
-            case ON_SALE -> List.of("EDIT", "OFF_SHELF", "SHARE");
-            case OFF_SHELF -> List.of("EDIT", "ON_SHELF", "DELETE");
-            case TRADING -> List.of("VIEW_ORDER");
-            case SOLD -> List.of("VIEW_ORDER");
-            case VIOLATED -> List.of();
-            case DELETED -> List.of();
-        };
-    }
-
     private Map<String, Integer> countsOf(Long sellerId) {
         Map<String, Integer> counts = new LinkedHashMap<>();
-        // 四个键恒定存在：前端 tab 角标直接读，不用判空
+        // 三个键恒定存在：前端 tab 角标直接读，不用判空
         for (ProductEnums.Status s : List.of(ProductEnums.Status.ON_SALE, ProductEnums.Status.OFF_SHELF,
-                ProductEnums.Status.TRADING, ProductEnums.Status.SOLD)) {
+                ProductEnums.Status.SOLD)) {
             counts.put(s.name(), 0);
         }
         for (ProductMapper.ProductStatusCount row : productMapper.countMineByStatus(sellerId)) {
@@ -990,11 +1042,15 @@ public class ProductService {
 
     // ============================================================ 内部：数据结构
 
-    /** 校验后的归一化结果，避免把 {@code ProductRequest} 的原始字符串一路传下去 */
+    /** 校验后的归一化结果，避免把 {@code ProductRequest} 的原始字符串一路传下去
+     *
+     *  @param contactDecryptFailed 资料里的绑定手机号解密失败（不是用户没填手机号）。
+     *         编辑时必须据此保留库里原密文，否则会把已存密文覆盖成 NULL —— 见 {@link #update}
+     */
     private record Validated(String title, String description, Integer categoryId,
                              ProductEnums.Cond cond, BigDecimal price, BigDecimal origPrice,
                              ProductEnums.Delivery delivery, String meetPlace, List<String> imageUrls,
-                             String phone, String wechat, String qq) {
+                             String phone, String wechat, String qq, boolean contactDecryptFailed) {
     }
 
     private record Query(BigDecimal priceMin, BigDecimal priceMax, List<Integer> condLevels,

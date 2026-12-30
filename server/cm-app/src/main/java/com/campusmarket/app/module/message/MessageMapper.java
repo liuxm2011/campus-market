@@ -25,6 +25,9 @@ public interface MessageMapper {
     int TYPE_SYSTEM = 2;
     int TYPE_ALERT = 3;
 
+    /** 私密留言（v1.5）：{@code biz_type} 码值，用于聚合同一商品下的双方往来 */
+    String BIZ_PRODUCT_MESSAGE = "PRODUCT_MESSAGE";
+
     @Insert("""
             INSERT INTO ct_message (user_id, type, title, content, biz_type, biz_id)
             VALUES (#{userId}, #{type}, #{title}, #{content}, #{bizType}, #{bizId})
@@ -35,6 +38,76 @@ public interface MessageMapper {
                @Param("content") String content,
                @Param("bizType") String bizType,
                @Param("bizId") Long bizId);
+
+    /** 用户对用户消息（v1.5 私密留言）：{@code from_user_id} 为发送方 */
+    @Insert("""
+            INSERT INTO ct_message (user_id, type, title, content, biz_type, biz_id, from_user_id)
+            VALUES (#{userId}, #{type}, #{title}, #{content}, #{bizType}, #{bizId}, #{fromUserId})
+            """)
+    int insertFromUser(@Param("userId") Long userId,
+                       @Param("type") int type,
+                       @Param("title") String title,
+                       @Param("content") String content,
+                       @Param("bizType") String bizType,
+                       @Param("bizId") Long bizId,
+                       @Param("fromUserId") Long fromUserId);
+
+    /** 按主键取完整行（回复用：拿 from_user_id / biz_id 反查对方） */
+    @Select("""
+            SELECT id, type, title, content, biz_type, biz_id, is_read, from_user_id, user_id, create_time
+            FROM ct_message WHERE id = #{id} LIMIT 1
+            """)
+    MessageRow selectRowById(@Param("id") Long id);
+
+    /** 与会话对端的双方往来（v1.6 分组会话；v1.9 加 afterId 增量轮询）：{@code user_id=me AND from_user_id=peer} 或反之，时间正序 */
+    @Select("""
+            <script>
+            SELECT id, type, title, content, biz_type, biz_id, is_read, from_user_id, create_time
+            FROM ct_message
+            WHERE biz_type = #{bizType} AND biz_id = #{bizId}
+              AND ((user_id = #{uid} AND from_user_id = #{peerId})
+                   OR (user_id = #{peerId} AND from_user_id = #{uid}))
+              <if test="afterId != null"> AND id &gt; #{afterId} </if>
+            ORDER BY create_time ASC, id ASC
+            </script>
+            """)
+    List<MessageRow> selectProductThread(@Param("bizType") String bizType,
+                                         @Param("bizId") Long bizId,
+                                         @Param("uid") Long uid,
+                                         @Param("peerId") Long peerId,
+                                         @Param("afterId") Long afterId);
+
+    /**
+     * 会话列表（v1.6，按对端分组）：每个对端的最近一条内容、最后时间与我对端未读数。
+     * 窗口函数取 rn=1 得「最近一条」，unread 用分区求和；系统消息（from_user_id=0）不参与。
+     */
+    @Select("""
+            SELECT peer_id, content AS last_content, create_time AS last_time, unread
+            FROM (
+              SELECT
+                CASE WHEN from_user_id = #{uid} THEN user_id ELSE from_user_id END AS peer_id,
+                content,
+                create_time,
+                ROW_NUMBER() OVER (
+                  PARTITION BY CASE WHEN from_user_id = #{uid} THEN user_id ELSE from_user_id END
+                  ORDER BY create_time DESC, id DESC) AS rn,
+                SUM(CASE WHEN from_user_id != #{uid} AND is_read = 0 THEN 1 ELSE 0 END)
+                  OVER (PARTITION BY CASE WHEN from_user_id = #{uid} THEN user_id ELSE from_user_id END) AS unread
+              FROM ct_message
+              WHERE biz_type = #{bizType} AND biz_id = #{bizId}
+                AND (user_id = #{uid} OR from_user_id = #{uid})
+                AND from_user_id > 0
+            ) t
+            WHERE rn = 1
+            ORDER BY last_time DESC
+            """)
+    List<SessionRow> selectSessions(@Param("bizType") String bizType,
+                                    @Param("bizId") Long bizId,
+                                    @Param("uid") Long uid);
+
+    /** focusMsg 反查会话对端（v1.6）：取该消息的收件人/发件人，Service 判归属后算 peer */
+    @Select("SELECT from_user_id, user_id, biz_type, biz_id FROM ct_message WHERE id = #{id} LIMIT 1")
+    PeerRefRow selectPeerRef(@Param("id") Long id);
 
     default int trade(Long userId, String title, String content, String bizType, Long bizId) {
         return insert(userId, TYPE_TRADE, title, content, bizType, bizId);

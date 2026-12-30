@@ -159,9 +159,6 @@ public class AdminService {
         menus.add(new AdminVO.MenuItem("school", "学校管理", "/schools"));
         menus.add(new AdminVO.MenuItem("category", "分类管理", "/categories"));
         menus.add(new AdminVO.MenuItem("product", "商品审核", "/products"));
-        menus.add(new AdminVO.MenuItem("order", "订单管理", "/orders"));
-        menus.add(new AdminVO.MenuItem("refund", "退款仲裁", "/refunds"));
-        menus.add(new AdminVO.MenuItem("settlement", "结算管理", "/settlements"));
         menus.add(new AdminVO.MenuItem("wanted", "求购管理", "/wanted"));
         menus.add(new AdminVO.MenuItem("config", "参数配置", "/configs"));
         menus.add(new AdminVO.MenuItem("log", "操作日志", "/logs"));

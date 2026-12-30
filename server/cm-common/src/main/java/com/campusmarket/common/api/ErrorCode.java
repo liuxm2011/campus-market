@@ -51,12 +51,14 @@ public enum ErrorCode {
     // ---------------- 2xxx 内容域 ----------------
     PRODUCT_NOT_FOUND(2001, "商品不存在或已下架"),
     PRODUCT_NOT_ON_SALE(2002, "商品已下架或已售出"),
-    PRODUCT_OWN(2003, "不能购买自己发布的商品"),
+    PRODUCT_OWN(2003, "这是你自己发布的商品"),
     PRODUCT_PRICE_CHANGED(2004, "价格已更新，请确认后重新提交"),
     PRODUCT_PRICE_TOO_LOW(2005, "售价不能低于最低可售价"),
     PRODUCT_EDIT_FORBIDDEN(2006, "当前状态不支持编辑"),
-    PRODUCT_DELETE_FORBIDDEN(2007, "有进行中的订单，不能删除"),
+    PRODUCT_DELETE_FORBIDDEN(2007, "该商品不能删除"),
     PRODUCT_IMAGE_INVALID(2008, "请上传 1-9 张图片"),
+    /** 商品状态已变化（CAS 影响 0 行）。纯信息撮合模式下商品域不再借用交易域的 3002 */
+    PRODUCT_STATUS_ILLEGAL(2009, "商品状态已变化，请刷新"),
 
     CATEGORY_NOT_FOUND(2011, "分类不存在或已停用"),
 
@@ -64,7 +66,7 @@ public enum ErrorCode {
     FILE_TYPE_UNSUPPORTED(2102, "仅支持 jpg/png/webp"),
     UPLOAD_FAILED(2103, "图片上传失败，请重试"),
 
-    // ---------------- 3xxx 交易域 ----------------
+    // ---------------- 3xxx 交易域（纯信息撮合模式已整体下线，码值保留不重编号） ----------------
     ORDER_NOT_FOUND(3001, "订单不存在"),
     ORDER_STATUS_ILLEGAL(3002, "订单状态已变化，请刷新"),
     ORDER_PAY_EXPIRED(3003, "订单已超时关闭"),

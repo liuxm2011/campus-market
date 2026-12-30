@@ -221,9 +221,16 @@ else:
     for mig in glob.glob(os.path.join(SQL_DIR, "migrate", "*.sql")):
         sources["迁移脚本 " + os.path.basename(mig)] = extract_keys(open(mig, encoding="utf-8").read())
 
+    # 纯信息撮合改造（Flyway V9）删除了交易域配置键；历史迁移脚本已执行过，
+    # 改动会让 Flyway 校验和失效，因此这些键在迁移脚本里出现属预期，只对迁移脚本豁免。
+    RETIRED_PREFIXES = ("mk.fee.", "mk.order.", "mk.refund.", "mk.settle.")
+
     ghost_total = 0
     for label, keys in sources.items():
-        ghost = sorted(keys - data_keys)
+        ghost = keys - data_keys
+        if label.startswith("迁移脚本 "):
+            ghost = {k for k in ghost if not k.startswith(RETIRED_PREFIXES)}
+        ghost = sorted(ghost)
         ghost_total += len(ghost)
         for key in ghost:
             fail("%s 引用了 data.sql 中不存在的配置键：%s" % (label, key))

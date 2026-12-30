@@ -51,7 +51,7 @@
     </block>
     <block wx:else>
     <view wx:for="{{list}}" wx:key="id" class="mine">
-      <view class="mtop" data-id="{{item.id}}" bindtap="{{item.editable ? 'onEdit' : ''}}">
+      <view class="mtop" data-id="{{item.id}}" data-editable="{{item.editable}}" bindtap="onEdit">
         <image wx:if="{{item.cover}}" class="mthumb" src="{{item.cover}}" mode="aspectFill" lazy-load />
         <view wx:else class="mthumb mthumb-empty"><view class="mk-icon icon-image"></view></view>
         <view class="mmain">
@@ -75,11 +75,17 @@
       <!-- 操作行（p14 .ops：31px ghost 小钮右对齐；actions 后端下发，前端只渲染） -->
       <view wx:if="{{item.actions && item.actions.length}}" class="ops">
         <block wx:for="{{item.actions}}" wx:for-item="act" wx:key="*this">
-          <view wx:if="{{act === 'SHARE'}}" class="op-btn" data-id="{{item.id}}" data-title="{{item.title}}" data-price="{{item.priceText}}" catchtap="onShare">分享</view>
+          <view wx:if="{{act === 'SHARE'}}" class="op-btn share-wrap">
+            分享
+            <button class="share-hit" open-type="share" hover-class="none"
+                  data-id="{{item.id}}" data-title="{{item.title}}" data-price="{{item.priceText}}"
+                  data-cover="{{item.cover}}" catchtap="noop"></button>
+          </view>
           <view wx:elif="{{act === 'EDIT'}}" class="op-btn" data-id="{{item.id}}" catchtap="onEdit">编辑</view>
           <view wx:elif="{{act === 'OFF_SHELF'}}" class="op-btn" data-id="{{item.id}}" data-status="{{item.status}}" catchtap="onToggleShelf">下架</view>
           <view wx:elif="{{act === 'ON_SHELF'}}" class="op-btn" data-id="{{item.id}}" data-status="{{item.status}}" catchtap="onToggleShelf">上架</view>
-          <view wx:elif="{{act === 'VIEW_ORDER'}}" class="op-btn" data-no="{{item.orderNo}}" catchtap="onViewOrder">查看订单</view>
+          <view wx:elif="{{act === 'MARK_SOLD'}}" class="op-btn" data-id="{{item.id}}" data-title="{{item.title}}" catchtap="onMarkSold">标记已售出</view>
+          <view wx:elif="{{act === 'RELIST'}}" class="op-btn" data-id="{{item.id}}" data-status="{{item.status}}" catchtap="onToggleShelf">重新上架</view>
           <view wx:elif="{{act === 'DELETE'}}" class="op-btn danger" data-id="{{item.id}}" data-title="{{item.title}}" catchtap="onDelete">删除</view>
         </block>
       </view>

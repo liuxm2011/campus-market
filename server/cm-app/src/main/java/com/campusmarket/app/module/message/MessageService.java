@@ -72,7 +72,7 @@ public class MessageService {
                     nullToEmpty(row.getContent()),
                     nullToEmpty(row.getBizType()),
                     row.getBizId() == null ? null : String.valueOf(row.getBizId()),
-                    targetResolver.resolve(row.getBizType(), row.getBizId()),
+                    targetResolver.resolve(row.getBizType(), row.getBizId(), row.getId()),
                     row.getIsRead() != null && row.getIsRead() == 1,
                     row.getCreateTime()));
         }

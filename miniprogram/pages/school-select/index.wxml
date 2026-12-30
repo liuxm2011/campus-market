@@ -3,7 +3,7 @@
   <view class="wrap-h">
     <image class="school-mark" src="/assets/xiaoduangong/logo.png" mode="aspectFit" />
     <view class="h1">先选你的学校</view>
-    <view class="wrap-h-p">逛逛同学的闲置和需求。之后也可以切换学校。</view>
+    <view class="wrap-h-p">逛逛同学发布的物品、服务和求购。之后也可以切换学校。</view>
   </view>
 
   <!-- 搜索：设计稿 .searchpill 口径（44px / 14px 圆角 / --soft-2 底 / 18px 图标 / 14px 占位） -->

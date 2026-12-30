@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.security.ProviderException;
 import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.Base64;
@@ -116,6 +117,13 @@ public class ContactCipher {
     /**
      * 解密。密钥换过或密文损坏会抛 {@link IllegalStateException} ——
      * 调用方应回退到「未填写」而不是把异常冒给用户。
+     *
+     * <p><b>为什么还要接 {@link ProviderException}</b>：密文被截断（body 不足 16 字节 tag）时
+     * SunJCE 的 GCM 实现抛的是 {@code ProviderException(ShortBufferException)}，
+     * 它**不是** {@link GeneralSecurityException}，只接后者会让它原样逃出本方法，
+     * 调用方的 {@code catch (IllegalStateException)} 也接不住，最终被全局兜成 1006 + 500。
+     * 实测（JDK 17 SunJCE，body 长度 1-15 字节）全部走这条路径；body ≥ 16 字节才是
+     * {@code AEADBadTagException}（GSE 子类）。两者无继承关系，多 catch 合法。
      */
     public String decrypt(byte[] stored) {
         if (stored == null || stored.length <= IV_BYTES) {
@@ -127,7 +135,7 @@ public class ContactCipher {
                     new GCMParameterSpec(TAG_BITS, Arrays.copyOfRange(stored, 0, IV_BYTES)));
             byte[] plain = cipher.doFinal(Arrays.copyOfRange(stored, IV_BYTES, stored.length));
             return new String(plain, StandardCharsets.UTF_8);
-        } catch (GeneralSecurityException e) {
+        } catch (GeneralSecurityException | ProviderException e) {
             log.error("联系方式解密失败（密钥可能已轮换），密文长度={}", stored.length, e);
             throw new IllegalStateException("联系方式解密失败", e);
         }

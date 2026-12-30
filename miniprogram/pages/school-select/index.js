@@ -193,16 +193,6 @@ Page({
       wx.showToast({ title: '学校信息异常，请重新选择', icon: 'none' })
       return
     }
-    if (this.data.hasActiveOrder) {
-      // FR-105：有进行中订单不阻断，但提示
-      wx.showModal({
-        title: '切换学校',
-        content: '你有进行中的订单，切换学校不影响已有订单。',
-        confirmText: '继续切换',
-        success: r => { if (r.confirm) this.doPick(id, name) }
-      })
-      return
-    }
     this.doPick(id, name)
   },
 

@@ -88,7 +88,7 @@ public class ProductController {
     @Operation(summary = "我的发布", description = "含各状态数量与可用操作；actions 由服务端算，前端不判断状态机")
     @GetMapping("/mine")
     public Result<ProductVO.MineResult> mine(@CurrentUser AuthPrincipal principal,
-                                             @Parameter(description = "ON_SALE/OFF_SHELF/TRADING/SOLD，空=全部")
+                                             @Parameter(description = "ON_SALE/OFF_SHELF/SOLD，空=全部")
                                              @RequestParam(required = false) String status,
                                              @RequestParam(required = false) String cursor,
                                              @RequestParam(required = false) Integer limit) {
@@ -119,7 +119,7 @@ public class ProductController {
     // ------------------------------------------------------------ 发布与维护
 
     @Operation(summary = "发布商品",
-            description = "schoolId 取自 token；价格低于下限返回 2005 且 data.minPrice；违禁词返回 1009 且 data.words")
+            description = "schoolId 取自 token；违禁词返回 1009 且 data.words")
     @PostMapping
     public Result<ProductVO.CreateResult> create(@CurrentUser AuthPrincipal principal,
                                                  @Valid @RequestBody ProductService.ProductRequest request) {
@@ -135,21 +135,28 @@ public class ProductController {
         return Result.ok();
     }
 
-    @Operation(summary = "上架", description = "OFF_SHELF → ON_SALE，刷新 onsale_time 与 rank_time")
+    @Operation(summary = "上架", description = "已下架/已售出 → 在售，刷新 onsale_time 与 rank_time")
     @PostMapping("/{id}/on-shelf")
     public Result<ProductVO.StatusResult> onShelf(@CurrentUser AuthPrincipal principal,
                                                   @PathVariable Long id) {
         return Result.ok(productService.onShelf(principal.uid(), id));
     }
 
-    @Operation(summary = "下架", description = "ON_SALE → OFF_SHELF；交易中/已售出返回 3002")
+    @Operation(summary = "下架", description = "在售 → 已下架；其他状态返回 2009")
     @PostMapping("/{id}/off-shelf")
     public Result<ProductVO.StatusResult> offShelf(@CurrentUser AuthPrincipal principal,
                                                    @PathVariable Long id) {
         return Result.ok(productService.offShelf(principal.uid(), id));
     }
 
-    @Operation(summary = "删除商品", description = "逻辑删除；交易中/已售出返回 2007")
+    @Operation(summary = "标记已售出", description = "在售/已下架 → 已售出；卖家本人操作，可再重新上架")
+    @PostMapping("/{id}/sold")
+    public Result<ProductVO.StatusResult> markSold(@CurrentUser AuthPrincipal principal,
+                                                   @PathVariable Long id) {
+        return Result.ok(productService.markSold(principal.uid(), id));
+    }
+
+    @Operation(summary = "删除商品", description = "逻辑删除；仅已删除的商品不可重复删除")
     @DeleteMapping("/{id}")
     public Result<Void> delete(@CurrentUser AuthPrincipal principal, @PathVariable Long id) {
         productService.delete(principal.uid(), id);

@@ -52,11 +52,25 @@
         <button class="btn grow" bindtap="onResolve">标记已解决</button>
       </block>
       <block wx:elif="{{w.status === 'ACTIVE'}}">
-        <button wx:if="{{!w.isSkill}}" class="btn btn-ghost demand-secondary" bindtap="goPublishProduct">我有闲置</button>
+        <button wx:if="{{!w.isSkill}}" class="btn btn-ghost demand-secondary" bindtap="goPublishProduct">我有，去发布</button>
         <button class="btn grow" bindtap="onContact" disabled="{{!!w.contactTip}}">联系同学</button>
       </block>
       <button wx:elif="{{isMine && w.canRepublish}}" class="btn btn-block" bindtap="onRepublish">重新发布</button>
       <view wx:else class="demand-closed">{{w.statusText || '这条需求已结束'}}</view>
+    </view>
+
+    <!-- 联系方式弹层（W04）：手机号选填，统一展示 + 长按选中 + 复制 -->
+    <view wx:if="{{showContact}}" class="mask" bindtap="closeContact"></view>
+    <view wx:if="{{showContact}}" class="sheet contact-sheet">
+      <view class="grab"></view>
+      <view class="cs-head">联系方式</view>
+      <view wx:for="{{contactRows}}" wx:key="label" class="cs-row">
+        <text class="cs-label">{{item.label}}</text>
+        <text class="cs-value" user-select>{{item.value}}</text>
+      </view>
+      <view wx:if="{{contactPhone}}" class="btn block cs-call" bindtap="onCall">拨打电话</view>
+      <view class="btn block btn-ghost cs-copy" bindtap="onCopyContact">复制全部</view>
+      <view class="cs-close tap" bindtap="closeContact">关闭</view>
     </view>
   </block>
 </view>

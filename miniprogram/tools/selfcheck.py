@@ -49,9 +49,9 @@ for p in pages:
     try: json.load(open(p+'.json'))
     except Exception as e: errors.append(f"{p}.json: {e}")
 
-for m in re.finditer(r"['\"`](/pages/[\w-]+/index)", open('utils/order-route.js').read()):
+for m in re.finditer(r"['\"`](/pages/[\w-]+/index)", open('utils/routes.js').read()):
     if norm(m.group(1)) not in page_set:
-        errors.append(f"order-route.js: 目标未注册: {m.group(1)}")
+        errors.append(f"routes.js: 目标未注册: {m.group(1)}")
 
 # ---------------------------------------------------------------- 六、JS 语法
 # 事故背景（2026-10-27）：粘贴事故让 utils/request.js 尾巴多出

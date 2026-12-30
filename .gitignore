@@ -26,5 +26,5 @@ application-local.yml.bak
 logs/
 *.log
 
-# 上传的图片（本地联调用）
-upload/
+# 上传的图片（本地联调用，仅忽略仓库根目录，避免误杀 Java package upload/）
+/upload/

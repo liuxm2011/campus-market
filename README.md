@@ -1,8 +1,8 @@
-# campus-market（校园集市）
+# campus-market（小短弓 · 校园集市）
 
-面向高校的**同校**二手商品交易微信小程序：选择学校 → 浏览/搜索本校闲置 → 微信支付下单 → 线下当面交付 → 确认收货 → 平台扣服务费后转账结算给卖家。
+面向高校的**同校**校园物品与服务信息撮合微信小程序（纯信息撮合 v2.0）：选择学校 → 浏览/搜索本校闲置与同学需求（找物品 / 找技能）→ 站内私信或查看联系方式 → 线下自行联系交易。
 
-在此闭环之上增加四条增长线：**求购广场**（反向需求）、**精准提醒**（上新/降价/求购命中）、**分享得曝光**、**AI 发布助手**。
+在此闭环之上提供四条能力线：**找同学广场**（找物品 + 找技能）、**精准提醒**（上新/降价/需求命中）、**品牌分享卡**、**AI 识图发布助手**，并配套**小短弓「营地篝火」皮肤**与本地 Docker Compose / 演示服务。
 
 ## 当前进度
 
@@ -19,11 +19,10 @@
 
 | 层    | 选型                                                                                                            |
 | ---- | ------------------------------------------------------------------------------------------------------------- |
-| 小程序  | 微信原生框架（WXML/WXSS/JS），无第三方 UI 库                                                                                |
-| 后端   | **Java 17** + Spring Boot 3.5.16 + MyBatis 3.0.4 + HikariCP + MySQL 8 + Redis（见 `adr/ADR-007`） |
-| 管理端  | Vue 3 + Vite + Element Plus + Pinia + Vue Router 4                                                            |
-| 支付   | 微信支付 V3 JSAPI + 商家转账到零钱 + 退款                                                                                  |
-| 部署   | 阿里云 ECS（101.37.78.97，**独占**）+ Docker Compose（`mk-mysql` / `mk-redis` / `mk-backend`）+ **宿主 nginx**（`/mk/` 前缀） |
+| 小程序  | 微信原生框架（WXML/WXSS/JS，17 页），无第三方 UI 库，含小短弓「营地篝火」主题与演示模式 |
+| 后端   | **Java 17** + Spring Boot 3.5.16 + MyBatis 3.0.4 + HikariCP + MySQL 8 + Redis + Flyway（V1–V13，含 `UploadController`） |
+| 管理端  | Vue 3 + Vite + Element Plus + Pinia + Vue Router 4（纯撮合管理菜单） |
+| 部署   | 阿里云 ECS + Docker Compose（`mk-mysql` / `mk-redis` / `mk-backend`）+ 宿主 nginx（`/mk/` 前缀）；本地开发支持 `deploy/docker-compose.local.yml` 与 `tools/xiaoduangong-demo/server.mjs` |
 | 部署目录 | `/opt/campus-market/`：compose、`.env`(600)、`certs/`、`data/{mysql,redis}`、`jar/`、`nginx/html/`、`logs/`、`sql/`   |
 
 > **工具链已实测（2026-10-25，不是推断）**：`mvn package` 通过（无依赖冲突）→ 启动 **1.97 s** → Tomcat 10.1.55 → `jakarta.validation` 生效（非法入参返回 400）→ records / sealed / 文本块 / `instanceof` 模式匹配全部可用。
@@ -45,9 +44,10 @@ campus-market/
 │   ├── pom.xml              #   cm-parent：统一版本与依赖管理
 │   ├── cm-common/           #   共享内核：Result / ErrorCode / 费用计算 / 业务编号（无 Web 依赖）
 │   └── cm-app/              #   运行体：module/{system,market,trade,wanted,message,subscription,ai,admin} + support/{image,crypto,content,ratelimit} + 配置 + Flyway 迁移
-├── admin/                   # Vue3 管理端（阶段 6 已建：Vite + Element Plus + ECharts，12 路由，base=/mk/admin/）
-├── miniprogram/             # 微信原生小程序（阶段 6 已建：22 页 + tabBar + 设计契约 token + request/fmt/order-route util）
-├── deploy/                  # 部署编排（docker-compose 三容器 + nginx conf，2026-10-26 已实装并端到端验证）
+├── admin/                   # Vue3 管理端（Vite + Element Plus + ECharts，base=/mk/admin/）
+├── miniprogram/             # 微信原生小程序（17 页 + 自定义底栏 + 营地篝火皮肤 + utils/{request,fmt,routes,share-card,wanted-category}）
+├── tools/                   # 本地演示服务（xiaoduangong-demo）与皮肤/契约检查脚本（check-miniapp-skin.js 等）
+├── deploy/                  # 部署编排（docker-compose.yml + 本地开发 docker-compose.local.yml + nginx conf）
 └── sql/                     # 表结构唯一真相 + 初始化 + 增量迁移（阶段 4/6）
 ```
 

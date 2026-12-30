@@ -7,11 +7,14 @@ import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
+import java.util.List;
+
 @Mapper
 public interface UserMapper {
 
     String COLUMNS = """
             id, openid, unionid, nickname, avatar, school_id, phone_cipher, phone_hash, phone_tail,
+            wechat, qq,
             status, alert_enabled, agreement_version, agreement_time, last_login_time, create_time, update_time
             """;
 
@@ -20,6 +23,18 @@ public interface UserMapper {
 
     @Select("SELECT " + COLUMNS + " FROM ct_user WHERE id = #{id}")
     User selectById(@Param("id") Long id);
+
+    /** 批量取用户基础信息（会话列表对端昵称/头像用；只查三列） */
+    @Select("""
+            <script>
+            SELECT id, nickname, avatar FROM ct_user
+            WHERE id IN
+            <foreach collection="ids" item="id" open="(" separator="," close=")">
+                #{id}
+            </foreach>
+            </script>
+            """)
+    List<User> selectBriefByIds(@Param("ids") List<Long> ids);
 
     /** v1.3 真用户门槛：只查手机号绑定状态（轻量，发布/下单热路径用） */
     @Select("SELECT phone_hash FROM ct_user WHERE id = #{id}")
@@ -61,6 +76,24 @@ public interface UserMapper {
                       @Param("nickname") String nickname,
                       @Param("avatar") String avatar);
 
+    /**
+     * 更新资料中心联系方式（v1.7）：发布/编辑商品时同步写回；null 不改（保持原值）。
+     * 手机号不动（绑定手机号独立于 wechat/qq）。
+     */
+    @Update("""
+            <script>
+            UPDATE ct_user
+            <set>
+                <if test="wechat != null">wechat = #{wechat},</if>
+                <if test="qq != null">qq = #{qq},</if>
+            </set>
+            WHERE id = #{uid}
+            </script>
+            """)
+    int updateContact(@Param("uid") Long uid,
+                      @Param("wechat") String wechat,
+                      @Param("qq") String qq);
+
     @Update("UPDATE ct_user SET alert_enabled = #{enabled} WHERE id = #{uid}")
     int updateAlertEnabled(@Param("uid") Long uid, @Param("enabled") int enabled);
 
@@ -83,11 +116,11 @@ public interface UserMapper {
                   @Param("phoneTail") String phoneTail);
 
     /**
-     * 已完成卖出单数（{@code trade_status=3}）。**不冗余存用户表**——冗余字段要跟订单状态机
-     * 保持一致，是所有数据不一致 bug 的温床，而这个计数只在详情页展示。
+     * 已售出商品数（{@code ct_product.status=3}）。纯信息撮合模式下没有订单，
+     * 卖出量按卖家手动标记的「已售出」商品计数。
      */
-    @Select("SELECT COUNT(*) FROM ct_order WHERE seller_id = #{uid} AND trade_status = 3")
-    long countSold(@Param("uid") Long uid);
+    @Select("SELECT COUNT(*) FROM ct_product WHERE seller_id = #{uid} AND status = 3")
+    long countSoldProducts(@Param("uid") Long uid);
 
     /**
      * 注销账号（API-A08）：openid 改写释放唯一键，个人信息脱敏，状态置 2。
@@ -101,6 +134,8 @@ public interface UserMapper {
             SET openid = #{openid},
                 nickname = '已注销用户',
                 avatar = '',
+                wechat = '',
+                qq = '',
                 phone_cipher = NULL,
                 phone_hash = NULL,
                 phone_tail = NULL,
@@ -108,21 +143,4 @@ public interface UserMapper {
             WHERE id = #{uid}
             """)
     int anonymize(@Param("uid") Long uid, @Param("openid") String openid);
-
-    /**
-     * 进行中的订单数（{@code trade_status in 0,1,2,5}），切校提示用（FR-105）。
-     *
-     * <p>写成两个子查询相加而不是 {@code WHERE buyer_id=? OR seller_id=?}：OR 会让
-     * {@code idx_buyer_*} 与 {@code idx_seller_*} 都用不上，退化成全表扫描。
-     * 两个子查询各走各的索引。
-     *
-     * <p>临时归属本类：订单模块落地后迁到 OrderMapper，届时本方法删除。
-     */
-    @Select("""
-            SELECT (SELECT COUNT(*) FROM ct_order
-                     WHERE buyer_id = #{uid} AND trade_status IN (0, 1, 2, 5))
-                 + (SELECT COUNT(*) FROM ct_order
-                     WHERE seller_id = #{uid} AND trade_status IN (0, 1, 2, 5))
-            """)
-    long countActiveOrders(@Param("uid") Long uid);
 }

@@ -2,7 +2,7 @@
   <view wx:if="{{guest}}" class="account-card account-empty">
     <view class="mk-icon icon-bell" aria-hidden="true"></view>
     <view class="account-heading">登录后查看通知</view>
-    <view class="account-note">系统、交易和订阅提醒集中在这里。</view>
+    <view class="account-note">系统、业务和订阅提醒集中在这里。</view>
     <button class="account-button account-primary" bindtap="onLoginTap">去登录</button>
   </view>
 
@@ -28,7 +28,7 @@
     <view wx:elif="{{!list.length}}" class="account-card account-empty">
       <image class="notice-empty-art" src="/assets/campfire/empty-mail.webp" mode="aspectFit" aria-hidden="true" />
       <view class="account-heading">这里还没有通知</view>
-      <view class="account-note">有新的系统、交易或订阅提醒时，会在这里显示。</view>
+      <view class="account-note">有新的系统、业务或订阅提醒时，会在这里显示。</view>
     </view>
 
     <block wx:else>

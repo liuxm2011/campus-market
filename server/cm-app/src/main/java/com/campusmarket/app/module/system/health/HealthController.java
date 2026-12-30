@@ -21,12 +21,8 @@ import java.util.Map;
  * <p>与 actuator 的分工：
  * <ul>
  *   <li>{@code /actuator/health/liveness}：只判进程活着，给 docker healthcheck 用</li>
- *   <li>{@code /api/health}：判**依赖真的能用**（能读 ct_config）并回显当前资金口径，
- *       给人工排障与上线后冒烟用</li>
+ *   <li>{@code /api/health}：判**依赖真的能用**（能读 ct_config），给人工排障与上线后冒烟用</li>
  * </ul>
- *
- * <p>刻意回显费率与最低可售价：上线后第一件事就是确认「服务费按预期算」，
- * 如果只能看到 {@code status:UP}，还得登库去查配置。
  */
 @Tag(name = "health", description = "健康检查")
 @PublicApi
@@ -42,7 +38,7 @@ public class HealthController {
         this.configService = configService;
     }
 
-    @Operation(summary = "健康检查", description = "探测数据库可读性，并回显当前生效的费率口径")
+    @Operation(summary = "健康检查", description = "探测数据库可读性")
     @GetMapping
     public Result<Map<String, Object>> health() {
         Map<String, Object> body = new LinkedHashMap<>();
@@ -63,14 +59,6 @@ public class HealthController {
 
         body.put("status", dbOk ? "UP" : "DOWN");
         body.put("db", Map.of("ok", dbOk, "configCount", configCount, "costMs", costMs));
-
-        if (dbOk) {
-            Map<String, Object> fee = new LinkedHashMap<>();
-            fee.put("rate", configService.feeRate().toPlainString());
-            fee.put("min", configService.feeMin().toPlainString());
-            fee.put("minProductPrice", configService.minProductPrice().toPlainString());
-            body.put("fee", fee);
-        }
 
         body.put("serverTime", LocalDateTime.now().withNano(0).toString().replace('T', ' '));
         return Result.ok(body);

@@ -11,7 +11,7 @@ function money(v) {
   return n.toFixed(2)
 }
 
-/** ¥1,980.00：两位小数 + 千分位（订单/金额明细类页面用，设计稿金额口径） */
+/** ¥1,980.00：两位小数 + 千分位（商品价格/金额明细类展示用，设计稿金额口径） */
 function money2(v) {
   if (v === null || v === undefined || v === '') return '0.00'
   const n = Number(v)

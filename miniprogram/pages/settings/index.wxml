@@ -20,7 +20,7 @@
       <text class="account-row-arrow">›</text>
     </button>
   </view>
-  <view class="account-note settings-hint">学校由同学自行选择。切换学校只影响之后的浏览与发布，已有订单保留在原学校。</view>
+  <view class="account-note settings-hint">学校由同学自行选择。切换学校只影响之后的浏览与发布，已发布的内容仍归属原学校。</view>
 
   <view class="account-heading account-section">提醒与隐私</view>
   <view class="account-card settings-group">

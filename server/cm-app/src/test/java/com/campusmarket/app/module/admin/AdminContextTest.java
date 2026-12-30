@@ -42,10 +42,10 @@ class AdminContextTest {
     @Test
     @DisplayName("精确匹配：只命中声明的码值")
     void exactMatch() {
-        AdminContext c = ctx("refund:arbitrate", "order:view");
-        assertTrue(c.hasPerm("refund:arbitrate"));
-        assertTrue(c.hasPerm("order:view"));
-        assertFalse(c.hasPerm("refund:execute"));
+        AdminContext c = ctx("product:approve", "wanted:view");
+        assertTrue(c.hasPerm("product:approve"));
+        assertTrue(c.hasPerm("wanted:view"));
+        assertFalse(c.hasPerm("product:delete"));
     }
 
     @Test

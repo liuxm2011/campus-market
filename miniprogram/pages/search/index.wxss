@@ -71,3 +71,28 @@
 .result-skeleton { height: 340rpx; }
 .search-empty { display: flex; flex-direction: column; align-items: center; gap: 16rpx; margin-top: 44rpx; text-align: center; }
 .empty-illustration { width: 220rpx; height: 200rpx; }
+.empty-slogan { font-size: 24rpx; color: var(--primary); font-weight: 600; }
+
+.login-modal {
+  z-index: 901;
+  padding: 8rpx 48rpx calc(48rpx + env(safe-area-inset-bottom));
+  text-align: center;
+}
+.lm-grip { width: 72rpx; height: 8rpx; border-radius: 999rpx; background: var(--line-strong); margin: 8rpx auto 32rpx; }
+.lm-emoji-wrap {
+  width: 112rpx; height: 112rpx; border-radius: 32rpx;
+  background: var(--soft); margin: 8rpx auto 24rpx;
+  display: flex; align-items: center; justify-content: center;
+}
+.lm-ic { width: 56rpx; height: 56rpx; color: var(--primary-deep); }
+.lm-title { margin-top: 20rpx; font-size: 34rpx; font-weight: 500; color: var(--ink); }
+.lm-sub { margin-top: 14rpx; font-size: 26rpx; line-height: 1.6; color: var(--sub); }
+.lm-go { margin-top: 40rpx; }
+.lm-later {
+  margin-top: 28rpx;
+  padding: 8rpx 24rpx;
+  font-size: 28rpx;
+  color: var(--sub);
+  border-radius: 999rpx;
+}
+.lm-later:active { background: var(--soft-2); }

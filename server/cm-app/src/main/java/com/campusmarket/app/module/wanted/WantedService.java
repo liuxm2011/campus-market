@@ -3,7 +3,6 @@ package com.campusmarket.app.module.wanted;
 import com.campusmarket.app.module.market.product.ProductEnums;
 import com.campusmarket.app.module.system.category.CategoryMapper;
 import com.campusmarket.app.module.system.config.ConfigService;
-import com.campusmarket.app.module.trade.order.ContactViewLogMapper;
 import com.campusmarket.app.support.content.ContentGuard;
 import com.campusmarket.app.support.crypto.ContactCipher;
 import com.campusmarket.app.support.ratelimit.RateLimiter;
@@ -202,13 +201,17 @@ public class WantedService {
         boolean expired = status == WantedEnums.Status.ACTIVE && row.getExpireTime() != null
                 && row.getExpireTime().isBefore(LocalDateTime.now());
 
-        // 联系方式是否可见：本人恒可（不计数），他人看今日额度
-        boolean canContact = mine || (!expired && status == WantedEnums.Status.ACTIVE
-                && currentUid != null
-                && rateLimiter.remaining(currentUid, SCENE_WANTED_CONTACT, contactDailyLimit()) > 0);
+        // 联系方式是否可见：本人恒可（不计数），他人看「全局总额 + 单发布者」双维度今日剩余
+        boolean quotaOk = currentUid != null
+                && rateLimiter.remaining(currentUid, SCENE_WANTED_CONTACT, contactDailyLimit()) > 0
+                && rateLimiter.remaining(currentUid,
+                        SCENE_WANTED_CONTACT + ":pub:" + row.getUserId(), perPublisherLimit()) > 0;
+        boolean canContact = mine || (!expired && status == WantedEnums.Status.ACTIVE && quotaOk);
         String contactTip = null;
         if (!mine && !expired && status == WantedEnums.Status.ACTIVE && currentUid != null
-                && rateLimiter.remaining(currentUid, SCENE_WANTED_CONTACT, contactDailyLimit()) <= 0) {
+                && (rateLimiter.remaining(currentUid, SCENE_WANTED_CONTACT, contactDailyLimit()) <= 0
+                || rateLimiter.remaining(currentUid,
+                        SCENE_WANTED_CONTACT + ":pub:" + row.getUserId(), perPublisherLimit()) <= 0)) {
             contactTip = "今日查看次数已用完";
         }
 
@@ -239,7 +242,9 @@ public class WantedService {
     // ---------------------------------------------------------------- W04 联系
 
     /**
-     * 查看求购人联系方式。频控：单用户 10 次/日；每次成功 {@code contact_count+1} 并留痕。
+     * 查看求购人联系方式。频控双维度（v1.9，2026-11-13）：全局每日总额
+     * {@code mk.wanted.contact.daily.limit}（200）+ 单发布者每日
+     * {@code mk.wanted.contact.per.publisher.daily.limit}（100）；每次成功 {@code contact_count+1} 并留痕。
      *
      * <p>不返回给自己（{@code 4004}）；已失效的求购不给联系方式（{@code 4002}）。
      */
@@ -258,12 +263,28 @@ public class WantedService {
         }
 
         int limit = contactDailyLimit();
+        int perPublisherLimit = perPublisherLimit();
+        // 单发布者维度先查（超限直接拦，不消耗全局配额）：同一发布者每天最多 perPublisherLimit 次
+        if (!rateLimiter.tryAcquire(uid, SCENE_WANTED_CONTACT + ":pub:" + wanted.getUserId(), perPublisherLimit)) {
+            throw new BizException(ErrorCode.WANTED_CONTACT_LIMIT,
+                    "今日联系该发布者次数已用完（每天 " + perPublisherLimit + " 次）");
+        }
+        // 全局维度：每日总额 limit 次
         if (!rateLimiter.tryAcquire(uid, SCENE_WANTED_CONTACT, limit)) {
             throw new BizException(ErrorCode.WANTED_CONTACT_LIMIT);
         }
 
-        String phone = wanted.getContactPhoneCipher() == null
-                ? null : contactCipher.decrypt(wanted.getContactPhoneCipher());
+        // 解密失败（密钥轮换/密文损坏）不能把 IllegalStateException 冒给全局兜成 1006，
+        // 也不能返回空串当「发布者没留手机号」——置 null 后前端按原有「未填写」分支渲染
+        String phone = null;
+        if (wanted.getContactPhoneCipher() != null) {
+            try {
+                phone = contactCipher.decrypt(wanted.getContactPhoneCipher());
+            } catch (IllegalStateException e) {
+                // 只记 id，不打印密文原文或明文手机号
+                log.error("求购联系方式解密失败 id={}", id, e);
+            }
+        }
         try {
             wantedMapper.incrementContact(id);
             contactViewLogMapper.insert("WANTED", id, uid, wanted.getUserId());
@@ -272,8 +293,11 @@ public class WantedService {
             log.error("求购联系方式计数/留痕失败 id={} viewer={}", id, uid, e);
         }
         log.info("查看求购联系方式 id={} viewer={} viewed={}", id, uid, wanted.getUserId());
+        // remaining 取双维度剩余的最小值（全局 / 单发布者），任一维度为 0 即不可再联系
+        int remain = Math.min(rateLimiter.remaining(uid, SCENE_WANTED_CONTACT, limit),
+                rateLimiter.remaining(uid, SCENE_WANTED_CONTACT + ":pub:" + wanted.getUserId(), perPublisherLimit));
         return new WantedVO.Contact(phone, nullToEmpty(wanted.getContactWechat()),
-                nullToEmpty(wanted.getContactQq()), rateLimiter.remaining(uid, SCENE_WANTED_CONTACT, limit));
+                nullToEmpty(wanted.getContactQq()), remain);
     }
 
     // ---------------------------------------------------------------- W05/W06/W07
@@ -324,6 +348,13 @@ public class WantedService {
         }
         if (status == WantedEnums.Status.VIOLATED) {
             throw new BizException(ErrorCode.WANTED_STATUS_ILLEGAL, "违规求购不能重新发布");
+        }
+
+        // 重新发布同样是「新增一条 ACTIVE 记录」，必须走与 publish() 完全一致的同时有效上限校验，
+        // 否则用户可以反复 republish 绕过 mk.wanted.max.active（原单早已是已解决/已关闭，不计入 countActive）
+        int maxActive = Math.max(1, configService.getInt("mk.wanted.max.active", 5));
+        if (wantedMapper.countActive(uid) >= maxActive) {
+            throw new BizException(ErrorCode.RATE_LIMITED, "同时有效的求购已达 " + maxActive + " 条上限");
         }
 
         int expireDays = Math.max(1, configService.getInt("mk.wanted.expire.days", 15));
@@ -407,7 +438,13 @@ public class WantedService {
     }
 
     private int contactDailyLimit() {
-        return Math.max(1, configService.getInt("mk.wanted.contact.daily.limit", 10));
+        // 全局每日总额（v1.9 放宽，2026-11-13：10 → 200，防刷靠单发布者维度）
+        return Math.max(1, configService.getInt("mk.wanted.contact.daily.limit", 200));
+    }
+
+    /** 单发布者维度：同一求购发布者每天最多查看多少次（v1.9，默认 100） */
+    private int perPublisherLimit() {
+        return Math.max(1, configService.getInt("mk.wanted.contact.per.publisher.daily.limit", 100));
     }
 
     private int requireSchoolId(Integer tokenSchoolId) {

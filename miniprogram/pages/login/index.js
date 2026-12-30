@@ -8,7 +8,9 @@ Page({
     logging: false,
     demoMode: false,
     // v1.3 真用户门槛：登录后若未绑手机号，显示第二步（微信手机号授权）
-    needPhone: false
+    needPhone: false,
+    // 隐私合规整改：协议需用户自主勾选同意，默认不勾选（不得默认同意）
+    agreed: false
   },
 
   onLoad(options) {
@@ -26,9 +28,19 @@ Page({
     }
   },
 
-  /** 第一步：微信一键登录（explicitLogin 打「真登录」标记） */
+  /** 协议勾选状态（checkbox-group bindchange：勾选数组非空 = 已同意） */
+  onAgreeChange(e) {
+    this.setData({ agreed: (e.detail.value || []).length > 0 })
+  },
+
+  /** 第一步：微信一键登录（explicitLogin 打「真登录」标记）。
+      隐私合规整改：非演示模式下未自主勾选协议一律拦截，不进入微信授权 */
   async onLogin() {
     if (this.data.logging) return
+    if (!this.data.demoMode && !this.data.agreed) {
+      wx.showToast({ title: '请先阅读并勾选同意协议', icon: 'none' })
+      return
+    }
     this.setData({ logging: true })
     try {
       await explicitLogin()

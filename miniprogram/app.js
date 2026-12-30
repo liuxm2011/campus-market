@@ -5,7 +5,7 @@
  * - **启动不静默登录**：游客可自由浏览学校、商品、求购广场
  * - token 7 天有效，无 refresh；401 + code 1002 时静默走 wx.login 重登录
  * - 游客选的学校存本地（mk_school），不带服务端身份；登录后沿用并走 A05 重签 token
- * - 写操作（购买/发布/收藏/发求购）由 requireLogin 拦截跳登录页，登录后自动继续原操作
+ * - 写操作（联系卖家/发布/收藏/发求购）由 requireLogin 拦截跳登录页，登录后自动继续原操作
  */
 const config = require('./utils/config')
 

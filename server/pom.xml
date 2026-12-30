@@ -38,7 +38,6 @@
     <mybatis-starter.version>3.0.4</mybatis-starter.version>
     <springdoc.version>2.8.6</springdoc.version>
     <jjwt.version>0.12.6</jjwt.version>
-    <wechatpay.version>0.2.17</wechatpay.version>
     <!-- webp 解码：JDK 自带 ImageIO 不认 webp，安卓分享图常是 webp，不装这个只能拒收 -->
     <twelvemonkeys.version>3.12.0</twelvemonkeys.version>
     <!-- EXIF 方向：iPhone 直出照片像素是横的、靠 Orientation 标记竖拍，不按它转正会全部躺倒 -->
@@ -78,11 +77,6 @@
         <groupId>io.jsonwebtoken</groupId>
         <artifactId>jjwt-jackson</artifactId>
         <version>${jjwt.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.github.wechatpay-apiv3</groupId>
-        <artifactId>wechatpay-java</artifactId>
-        <version>${wechatpay.version}</version>
       </dependency>
       <dependency>
         <groupId>com.twelvemonkeys.imageio</groupId>

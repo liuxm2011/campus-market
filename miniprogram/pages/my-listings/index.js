@@ -1,5 +1,6 @@
 const { api, requireLogin, imgUrl } = require('../../utils/request')
-const route = require('../../utils/order-route')
+const route = require('../../utils/routes')
+const { composeShareImage } = require('../../utils/share-card')
 const { isSkillCategory } = require('../../utils/wanted-category')
 const fmt = require('../../utils/fmt')
 const app = getApp()
@@ -9,7 +10,6 @@ const app = getApp()
 const ST_CLS = {
   ON_SALE: 'tag-ok',
   OFF_SHELF: 'tag-mute',
-  TRADING: 'tag-info',
   SOLD: 'tag-info',
   VIOLATED: 'tag-mute',
   DELETED: 'tag-mute'
@@ -19,7 +19,6 @@ const FILTERS = [
   { key: '', label: '全部' },
   { key: 'ON_SALE', label: '在售' },
   { key: 'OFF_SHELF', label: '已下架' },
-  { key: 'TRADING', label: '交易中' },
   { key: 'SOLD', label: '已售出' }
 ]
 
@@ -38,8 +37,9 @@ Page({
     guest: false    // 游客态：不请求鉴权接口（2026-10-27 三轮修复）
   },
 
-  onLoad(options) {
+  onLoad(options = {}) {
     if (options.type === 'wanted') this.setData({ kind: 'wanted' })
+    if (options.status) this.setData({ status: options.status })
   },
 
   onShow() { this.refresh() },
@@ -141,7 +141,26 @@ Page({
     const action = status === 'ON_SALE' ? 'off-shelf' : 'on-shelf'
     try {
       await api.post(`/products/${id}/${action}`)
-      wx.showToast({ title: action === 'on-shelf' ? '已上架' : '已下架', icon: 'none' })
+      wx.showToast({ title: status === 'SOLD' ? '已重新上架' : (action === 'on-shelf' ? '已上架' : '已下架'), icon: 'none' })
+      this.refresh()
+    } catch (err) {
+      wx.showToast({ title: err.message || '操作失败', icon: 'none' })
+    }
+  },
+
+  async onMarkSold(e) {
+    const { id, title } = e.currentTarget.dataset
+    const go = await new Promise(r => wx.showModal({
+      title: '标记已售出',
+      content: `确认「${title}」已售出？标记后将不再展示给其他同学。`,
+      confirmText: '已售出',
+      cancelText: '取消',
+      success: res => r(res.confirm)
+    }))
+    if (!go) return
+    try {
+      await api.post(`/products/${id}/sold`)
+      wx.showToast({ title: '已标记售出', icon: 'none' })
       this.refresh()
     } catch (err) {
       wx.showToast({ title: err.message || '操作失败', icon: 'none' })
@@ -170,27 +189,25 @@ Page({
 
   /** 编辑：发布页是 tabBar（switchTab 不带参），编辑 id 经全局暂存，发布页 onShow 消费 */
   onEdit(e) {
-    getApp().globalData.publishPreset = { editId: Number(e.currentTarget.dataset.id) }
+    const { id, editable } = e.currentTarget.dataset
+    if (editable === false || editable === 'false') return
+    if (!id) return
+    getApp().globalData.publishPreset = { editId: Number(id) }
     wx.switchTab({ url: '/pages/publish/index' })
   },
 
-  /** 分享商品卡（actions.SHARE）：取封面首图，标题+价格话术 */
-  onShare(e) {
-    const { id, title, price } = e.currentTarget.dataset
-    wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] })
-    // 小程序页面转发由 onShareAppMessage 承担；这里给轻提示引导用右上角菜单
-    wx.showToast({ title: '点右上角「…」转发给同学', icon: 'none' })
-  },
+  noop() {},
 
-  /** 交易中/已售出 → 查看订单（actions.VIEW_ORDER）：订单号定位到订单详情 */
-  onViewOrder(e) {
-    const no = e.currentTarget.dataset.no
-    if (!no) { wx.showToast({ title: '订单信息缺失', icon: 'none' }); return }
-    wx.navigateTo({ url: route.resolveOrderDetailRoute(no, 'SELLER') })
-  },
-
-  /** 页面转发内容（分享按钮触发右上角菜单后走这里） */
-  onShareAppMessage() {
+  onShareAppMessage(res) {
+    const { id, title, price, cover } = (res && res.target && res.target.dataset) || {}
+    if (id) {
+      return {
+        title: `${title} ¥${price}`,
+        path: `${route.ROUTES.product}?id=${id}`,
+        imageUrl: cover || '',
+        promise: composeShareImage(cover || '').then(u => ({ imageUrl: u }))
+      }
+    }
     return { title: '小短弓 · 同校闲置与需求', path: '/pages/home/index' }
   },
 

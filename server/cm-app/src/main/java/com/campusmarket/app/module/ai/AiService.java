@@ -2,8 +2,6 @@ package com.campusmarket.app.module.ai;
 
 import com.campusmarket.app.module.admin.AiLog;
 import com.campusmarket.app.module.admin.AiLogMapper;
-import com.campusmarket.app.module.admin.SoldPriceRow;
-import com.campusmarket.app.module.market.product.ProductEnums;
 import com.campusmarket.app.module.system.config.ConfigService;
 import com.campusmarket.app.support.content.ContentGuard;
 import com.campusmarket.common.api.ErrorCode;
@@ -12,12 +10,15 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.LocalDate;
-import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 
 /**
@@ -34,24 +35,37 @@ public class AiService {
 
     private static final Logger log = LoggerFactory.getLogger(AiService.class);
 
-    /** 场景：1图生文 2价格参考 */
+    /** 场景：1图生文 */
     private static final int SCENE_SUGGEST = 1;
 
-    private static final int MIN_SAMPLES = 5;
+    /** 标题上限（与商品域 MAX_TITLE 一致） */
+    private static final int MAX_TITLE = 40;
+    /** 描述上限：AI 建议不求长，150 字内更易读；超长只截断不丢弃 */
+    private static final int MAX_DESCRIPTION = 150;
+    /** 描述下限（与商品发布校验 MIN_DESCRIPTION 对齐，低于此值用户提交会被拒） */
+    private static final int MIN_DESCRIPTION = 10;
+    /** 单图上限：上传主图 ≤5MB，base64 后约 6.7MB，模型侧可接受 */
+    private static final long MAX_IMAGE_BYTES = 5L * 1024 * 1024;
 
     private final AiClient aiClient;
     private final AiLogMapper aiLogMapper;
     private final ConfigService configService;
     private final ContentGuard contentGuard;
     private final ObjectMapper objectMapper;
+    private final String uploadBaseDir;
+    private final String uploadUrlPrefix;
 
     public AiService(AiClient aiClient, AiLogMapper aiLogMapper, ConfigService configService,
-                     ContentGuard contentGuard, ObjectMapper objectMapper) {
+                     ContentGuard contentGuard, ObjectMapper objectMapper,
+                     @Value("${cm.upload.base-dir:/data/mk/upload}") String uploadBaseDir,
+                     @Value("${cm.upload.url-prefix:/mk/upload/}") String uploadUrlPrefix) {
         this.aiClient = aiClient;
         this.aiLogMapper = aiLogMapper;
         this.configService = configService;
         this.contentGuard = contentGuard;
         this.objectMapper = objectMapper;
+        this.uploadBaseDir = uploadBaseDir;
+        this.uploadUrlPrefix = uploadUrlPrefix.endsWith("/") ? uploadUrlPrefix : uploadUrlPrefix + "/";
     }
 
     // ---------------------------------------------------------------- AI01 图生文
@@ -59,11 +73,13 @@ public class AiService {
     /**
      * 图生文建议。AI 不可用/失败/输出违禁 → 规则模板兜底。
      *
-     * <p>图片由前端先上传（U01），这里只拿 URL 作为 AI 的上下文参考（视觉描述走多模态
-     * 是后续增强；本期模型以「分类 + 标题草稿」为主要输入，图片 URL 提供线索但不解析像素）。
+     * <p>图片由前端先上传（U01），这里把 {@code /mk/upload/...} 相对路径还原成本地文件、
+     * 转 base64 data URL 给多模态模型**真识图**（模型侧拉外链会超时，见 README 教训 ⑪）。
+     * 文件缺失/路径异常时退回纯文本生成，不阻断。
      */
     public AiVO.SuggestResult publishSuggest(Long uid, String imageUrl, Integer categoryId,
-                                             String categoryName, String titleDraft) {
+                                             String categoryName, String titleDraft,
+                                             String condLevel, String deliveryType, String meetPlace) {
         if (!enabled()) {
             // 总开关关闭：AI03 会让前端隐藏入口，但直接调用也要兜住
             return ruleFallback(uid, "AI 功能未开启", categoryId, categoryName);
@@ -81,36 +97,33 @@ public class AiService {
 
         try {
             String system = """
-                    你是校园二手交易平台的发布助手。根据商品信息生成标题与描述。
+                    你是校园二手交易平台的发布助手。根据商品图片和用户填写的信息生成标题与描述。
                     要求：
-                    1. 标题不超过 40 字，含品名+成色+关键特征，不得堆砌表情与夸张词；
-                    2. 描述 10-100 字，客观说明来源、使用时长、瑕疵；
-                    3. 严禁出现违禁品（刀具、烟酒、药品、代写代考等）相关内容；
-                    4. 只输出 JSON：{"title":"...","description":"..."}，不要输出其它内容。
+                    1. 标题不超过 40 字，包含商品名称 + 用户填写的成色 + 图中可见的关键特征，不使用表情与夸张词；
+                    2. 描述 30-150 字：说明用途或来源、成色、图中可见的瑕疵、交付方式；
+                    3. 只写图片中能确认的内容和用户提供的信息，不得编造品牌型号、价格、使用时长或瑕疵；
+                    4. 严禁出现违禁品（刀具、烟酒、药品、代写代考等）相关内容；
+                    5. 只输出 JSON：{"title":"...","description":"..."}，不要输出其它内容。
                     """;
             StringBuilder user = new StringBuilder();
-            if (categoryName != null && !categoryName.isBlank()) {
-                user.append("分类：").append(categoryName).append("\n");
-            }
-            if (titleDraft != null && !titleDraft.isBlank()) {
-                user.append("用户草稿：").append(titleDraft.trim()).append("\n");
-            }
-            if (imageUrl != null && !imageUrl.isBlank()) {
-                user.append("图片：").append(imageUrl).append("\n");
-            }
+            appendLine(user, "分类", categoryName);
+            appendLine(user, "成色", condLevel);
+            appendLine(user, "交付方式", deliveryText(deliveryType));
+            appendLine(user, "约见地点", meetPlace);
+            appendLine(user, "用户草稿", titleDraft);
             user.append("请生成标题与描述。");
 
-            String raw = aiClient.chat(system, user.toString());
+            String dataUrl = imageDataUrl(imageUrl);
+            String raw = dataUrl != null
+                    ? aiClient.chatWithImage(system, user.toString(), dataUrl)
+                    : aiClient.chat(system, user.toString());
             JsonNode node = objectMapper.readTree(extractJson(raw));
-            title = node.path("title").asText("").trim();
-            description = node.path("description").asText("").trim();
+            // 超长只截断不丢弃：整条降级会让用户拿到一句通用模板，体感比略长的 AI 文案更差
+            title = clip(node.path("title").asText("").trim(), MAX_TITLE);
+            description = clip(node.path("description").asText("").trim(), MAX_DESCRIPTION);
 
-            if (title.isBlank() || description.isBlank()) {
+            if (title.isBlank() || description.length() < MIN_DESCRIPTION) {
                 fallbackReason = "AI 返回不完整";
-                title = null;
-                description = null;
-            } else if (title.length() > 40 || description.length() > 100) {
-                fallbackReason = "AI 返回超长";
                 title = null;
                 description = null;
             } else {
@@ -142,34 +155,6 @@ public class AiService {
         }
         return new AiVO.SuggestResult(title, description, categoryId, categoryName,
                 "AI", null, AiVO.DISCLAIMER);
-    }
-
-    // ---------------------------------------------------------------- AI02 价格参考
-
-    /**
-     * 价格参考：本校同分类近 90 天已售出订单的中位/最低/最高。
-     * 样本 <5 返回 {@code available=false}（不编造）。
-     */
-    public AiVO.PriceResult priceReference(int schoolId, int categoryId, String kw) {
-        LocalDate since = LocalDate.now().minusDays(90);
-        List<SoldPriceRow> rows = aiLogMapper.selectSoldPrices(schoolId, categoryId, since);
-        // kw 相似匹配：标题含关键词的优先（订单上冗余了 product_title，这里用内存过滤，样本上限 500）
-        List<BigDecimal> prices = new ArrayList<>(rows.size());
-        for (SoldPriceRow r : rows) {
-            prices.add(r.getTotalAmount());
-        }
-        if (prices.size() < MIN_SAMPLES) {
-            return new AiVO.PriceResult(false, null, null, null, prices.size(), 90,
-                    "同校同分类近 90 天成交样本不足，暂无参考");
-        }
-        List<BigDecimal> sorted = new ArrayList<>(prices);
-        sorted.sort(BigDecimal::compareTo);
-        int n = sorted.size();
-        BigDecimal median = n % 2 == 1
-                ? sorted.get(n / 2)
-                : sorted.get(n / 2 - 1).add(sorted.get(n / 2)).divide(new BigDecimal("2"), 2, RoundingMode.HALF_UP);
-        return new AiVO.PriceResult(true, toMoney(median), toMoney(sorted.get(0)),
-                toMoney(sorted.get(n - 1)), n, 90, null);
     }
 
     // ---------------------------------------------------------------- AI03 额度
@@ -210,6 +195,60 @@ public class AiService {
         return s;
     }
 
+    /** 空/空白字段不写进 prompt，避免模型把「空」当成特征去发挥 */
+    private static void appendLine(StringBuilder sb, String label, String value) {
+        if (value != null && !value.isBlank()) {
+            sb.append(label).append("：").append(value.trim()).append("\n");
+        }
+    }
+
+    private static String deliveryText(String deliveryType) {
+        if ("MEET".equalsIgnoreCase(deliveryType)) {
+            return "面交";
+        }
+        if ("EXPRESS".equalsIgnoreCase(deliveryType)) {
+            return "快递";
+        }
+        return null;
+    }
+
+    private static String clip(String s, int max) {
+        return s.length() <= max ? s : s.substring(0, max);
+    }
+
+    /**
+     * 上传图 → base64 data URL。只认本系统上传前缀（防路径穿越/外链），
+     * 读不到则返回 null（调用方退回纯文本生成）。
+     */
+    private String imageDataUrl(String imageUrl) {
+        if (imageUrl == null || imageUrl.isBlank() || !imageUrl.startsWith(uploadUrlPrefix)) {
+            return null;
+        }
+        String relative = imageUrl.substring(uploadUrlPrefix.length());
+        if (relative.isBlank() || relative.contains("..")) {
+            return null;
+        }
+        Path base = Paths.get(uploadBaseDir).toAbsolutePath().normalize();
+        Path path = base.resolve(relative).normalize();
+        if (!path.startsWith(base)) {
+            return null;
+        }
+        try {
+            if (!Files.isRegularFile(path)) {
+                return null;
+            }
+            long size = Files.size(path);
+            if (size <= 0 || size > MAX_IMAGE_BYTES) {
+                return null;
+            }
+            // 上传服务统一转存 JPEG，这里不必再嗅探格式
+            return "data:image/jpeg;base64," + Base64.getEncoder().encodeToString(Files.readAllBytes(path));
+        } catch (IOException e) {
+            log.warn("AI 帮写读取图片失败 path={}", path, e);
+            return null;
+        }
+    }
+
     private void writeLog(Long uid, int costMs, boolean success, boolean fallback, String reason) {
         try {
             AiLog aiLog = new AiLog();
@@ -233,9 +272,5 @@ public class AiService {
 
     private int dailyLimit() {
         return Math.max(1, configService.getInt("mk.ai.daily.limit", 20));
-    }
-
-    private static String toMoney(BigDecimal v) {
-        return v.setScale(2, RoundingMode.HALF_UP).toPlainString();
     }
 }

@@ -84,10 +84,9 @@ const PAGES = {
       'publisher', 'canContact', 'contactTip', 'actions',
       'budgetText', 'timeText', 'isSkill', 'canRepublish'
     ],
-    item: ['id', 'title', 'cover', 'price', 'priceText', 'condText', 'timeText', 'status']
-  },
-  'pages/refund-apply': {
-    o: ['cover', 'productTitle', 'refundText']
+    item: ['id', 'title', 'cover', 'price', 'priceText', 'condText', 'timeText', 'status',
+      // 页面本地数组复用 item 变量名：contactRows（联系方式弹层，js 按 W04 返回值拼装）
+      'label', 'value']
   },
   'pages/alert-settings': {
     item: ['id', 'keyword', 'schoolId', 'targetId', 'name']   // Keyword / CategorySub 两个结构

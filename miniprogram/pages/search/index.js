@@ -1,5 +1,5 @@
-const { api, imgUrl } = require('../../utils/request')
-const { ROUTES } = require('../../utils/order-route')
+const { api, imgUrl, requireLogin, isLoggedIn } = require('../../utils/request')
+const { ROUTES } = require('../../utils/routes')
 const { isSkillCategory } = require('../../utils/wanted-category')
 const fmt = require('../../utils/fmt')
 
@@ -45,7 +45,8 @@ Page({
     loadingMore: false,
     loadError: false,
     searched: false,
-    history: []
+    history: [],
+    showLoginModal: false
   },
 
   onLoad(options = {}) {
@@ -176,9 +177,26 @@ Page({
     wx.navigateTo({ url: `${ROUTES.product}?id=${e.currentTarget.dataset.id}` })
   },
 
-  goPublishWanted() {
+  async goPublishWanted() {
+    const appData = getApp().globalData
+    if (!appData.demoMode) {
+      if (!isLoggedIn()) {
+        this.setData({ showLoginModal: true })
+        return
+      }
+      if (!(await requireLogin(null))) return
+    }
     const { activeKw, categoryId } = this.data
     wx.navigateTo({ url: `/pages/publish-wanted/index?kw=${encodeURIComponent(activeKw)}&categoryId=${encodeURIComponent(categoryId)}` })
+  },
+
+  closeLoginModal() {
+    this.setData({ showLoginModal: false })
+  },
+
+  goLoginFromModal() {
+    this.setData({ showLoginModal: false })
+    requireLogin(null)
   },
 
   goBack() {

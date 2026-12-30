@@ -42,6 +42,7 @@ ICONS = {
     'tag':       ['<path d="M20.5 12.5 12 21l-9-9V4h8z"/>', '<circle cx="8" cy="8" r="1.4"/>'],
     'flag':      ['<path d="M5 21V4"/>', '<path d="M5 4h12l-2 4 2 4H5"/>'],
     'empty-box': ['<path d="M4 9l8-5 8 5v7l-8 5-8-5z"/>', '<path d="M4 9l8 5 8-5"/>', '<path d="M12 14v7"/>'],
+    'message':   ['<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'],
 }
 
 OUT_DIR = 'miniprogram/styles'

@@ -25,16 +25,13 @@ export const categories = [
 
 export const demoUserId = '900'
 export const demoContact = { phone: null, wechat: '仅演示·微信号', qq: null, remainTodayCount: 9 }
-export const productLabels = { ON_SALE: '已上架', OFF_SHELF: '已下架', TRADING: '交易中', SOLD: '已售出', VIOLATED: '违规下架' }
+export const productLabels = { ON_SALE: '已上架', OFF_SHELF: '已下架', SOLD: '已售出', VIOLATED: '违规下架' }
 export const wantedLabels = { ACTIVE: '进行中', RESOLVED: '已解决', CLOSED: '已关闭', EXPIRED: '已过期' }
-export const orderLabels = {
-  WAIT_PAY: '待支付', WAIT_DELIVER: '待交付', WAIT_CONFIRM: '待确认收货', FINISHED: '已完成', REFUNDING: '退款中'
-}
 
 export function profile(school) {
   return {
     id: demoUserId, nickname: '小弓同学', avatar: '', phoneTail: '0000',
-    hasPhone: true, school, createdAt: time(30_000), soldCount: 3
+    hasPhone: true, wechat: 'xiaogong_demo', qq: '', school, createdAt: time(30_000), soldCount: 3
   }
 }
 
@@ -94,7 +91,7 @@ export function newFixtures() {
     notices: [
       { id: '301', type: 'SYSTEM', title: '欢迎来到小短弓', content: '把用不上的闲置留给同学，也可以发帖找人帮忙。', isRead: false, createdAt: time(10) },
       { id: '302', type: 'ALERT', title: '收藏的高数教材更新了价格', content: '可以点开看看新版闲置详情。', isRead: false, createdAt: time(64), targetPath: '/pages/product-detail/index?id=102' },
-      { id: '303', type: 'TRADE', title: '一笔历史订单等待确认', content: '这是一条演示通知，用来预览订单页。', isRead: true, createdAt: time(180), targetPath: '/pages/order-detail/index?orderNo=XD2026001' }
+      { id: '303', type: 'TRADE', title: '你的需求有同学查看了联系方式', content: '这是一条演示通知，用来预览需求详情跳转。', isRead: true, createdAt: time(180), targetPath: '/pages/wanted-detail/index?id=203' }
     ],
     subscriptions: {
       settings: { enabled: true, quietStart: '22:00', quietEnd: '08:00', dailyLimit: 3 },
@@ -103,46 +100,4 @@ export function newFixtures() {
       limits: { keywordMax: 10, categoryMax: 10 }
     }
   }
-}
-
-export function demoOrders(products) {
-  return [
-    ['XD2026001', 'BUY', 'WAIT_CONFIRM', '102', 'CONFIRM', '确认收货'],
-    ['XD2026002', 'SELL', 'WAIT_DELIVER', '103', 'UPLOAD_PROOF', '上传凭证'],
-    ['XD2026003', 'SELL', 'FINISHED', '106', '', ''],
-    ['XD2026004', 'BUY', 'WAIT_PAY', '101', 'PAY', '继续支付'],
-    ['XD2026005', 'BUY', 'REFUNDING', '104', '', '']
-  ].map(([orderNo, role, tradeStatus, productId, action, actionText], index) => {
-    const product = products.find(p => p.id === productId)
-    const waitingForConfirm = tradeStatus === 'WAIT_CONFIRM'
-    const totalAmount = product.price
-    const fee = Math.max(Number(totalAmount) * 0.02, 0.5)
-    const createdAt = time(180 * (index + 1))
-    return {
-      orderNo, role, tradeStatus, statusText: orderLabels[tradeStatus], product, totalAmount, createdAt,
-      deliveryType: 'MEET', meetPlace: '图书馆一层公共区', remark: '演示订单',
-      amounts: {
-        totalAmount, feeVisible: role === 'SELL', platformFee: role === 'SELL' ? fee.toFixed(2) : null,
-        settleAmount: role === 'SELL' ? (totalAmount - fee).toFixed(2) : null
-      },
-      counterparty: { nickname: '同学 · 演示', avatar: '' },
-      contact: { name: '同学 · 演示', phone: null, phoneTail: null },
-      proof: waitingForConfirm ? { images: [product.cover], deliverAt: time(42) } : { images: [], deliverAt: null },
-      timeline: [{ status: 'WAIT_PAY', text: '订单已创建', time: createdAt }, { status: tradeStatus, text: orderLabels[tradeStatus], time: time(44) }],
-      countdown: waitingForConfirm ? { field: 'autoConfirm', remainSec: 47 * 3600, deadline: time(-47 * 60) }
-        : tradeStatus === 'WAIT_PAY' ? { field: 'payExpire', remainSec: 360, deadline: time(-6) } : null,
-      actions: action ? [action, ...(waitingForConfirm ? ['APPLY_REFUND'] : [])] : [],
-      primaryAction: action ? { action, text: actionText } : null,
-      refund: tradeStatus === 'REFUNDING' ? { refundNo: 'XDR001', status: 'PENDING', statusText: '待处理', amount: totalAmount, createdAt } : null,
-      settlement: role === 'SELL' && tradeStatus === 'FINISHED' ? { status: 'ARRIVED', amount: (totalAmount - fee).toFixed(2), arriveAt: time(95) } : null
-    }
-  })
-}
-
-export function demoSettlements(orders) {
-  const example = orders.find(o => o.orderNo === 'XD2026003')
-  return [
-    { billNo: 'XDS2026001', orderNo: example.orderNo, productTitle: example.product.title, totalAmount: example.totalAmount, platformFee: example.amounts.platformFee, amount: example.amounts.settleAmount, status: 'ARRIVED', statusText: '已到账', createdAt: time(95) },
-    { billNo: 'XDS2026002', orderNo: 'XD2026002', productTitle: '宿舍可调光台灯', totalAmount: '35.00', platformFee: '0.70', amount: '34.30', status: 'RETRYING', statusText: '转账重试中', createdAt: time(310) }
-  ]
 }

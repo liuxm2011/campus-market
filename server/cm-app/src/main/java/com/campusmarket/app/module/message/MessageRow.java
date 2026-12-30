@@ -15,6 +15,8 @@ public class MessageRow {
     private String content;
     private String bizType;
     private Long bizId;
+    /** 发送方 ID（v1.5 私密留言）：0=平台系统消息，>0=用户对用户 */
+    private Long fromUserId;
     private Integer isRead;
     private LocalDateTime createTime;
     private Long cursorId;
@@ -65,6 +67,14 @@ public class MessageRow {
 
     public void setBizId(Long bizId) {
         this.bizId = bizId;
+    }
+
+    public Long getFromUserId() {
+        return fromUserId;
+    }
+
+    public void setFromUserId(Long fromUserId) {
+        this.fromUserId = fromUserId;
     }
 
     public Integer getIsRead() {

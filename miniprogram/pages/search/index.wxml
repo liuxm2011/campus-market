@@ -1,13 +1,13 @@
 <view class="page search-page">
   <view class="search-heading">
     <button class="search-back" aria-label="返回" bindtap="goBack"><view class="mk-icon icon-left"></view></button>
-    <text class="search-title">搜索闲置</text>
+    <text class="search-title">搜索物品或服务</text>
   </view>
 
   <view class="search-controls">
     <view class="search-field">
       <image src="/assets/xiaoduangong/search.png" class="search-icon" mode="aspectFit" />
-      <input class="search-input" placeholder="书名、型号、关键词" aria-label="搜本校闲置" maxlength="50" value="{{kw}}" bindinput="onInput" bindconfirm="onConfirm" confirm-type="search" />
+      <input class="search-input" placeholder="搜本校物品或服务：书名、型号、关键词" aria-label="搜本校物品或服务" maxlength="50" value="{{kw}}" bindinput="onInput" bindconfirm="onConfirm" confirm-type="search" />
     </view>
     <button class="search-submit" bindtap="onConfirm">搜索</button>
   </view>
@@ -25,7 +25,7 @@
     <view class="search-section">
       <view class="search-section-head">
         <text class="search-section-title">按分类浏览</text>
-        <button class="search-link" bindtap="browseAll">全部闲置 ›</button>
+        <button class="search-link" bindtap="browseAll">全部内容 ›</button>
       </view>
       <view class="search-chips">
         <button wx:for="{{categories}}" wx:key="id" wx:if="{{item.id}}" class="search-chip" data-id="{{item.id}}" bindtap="chooseCategory">{{item.name}}</button>
@@ -74,9 +74,20 @@
     <view wx:else class="search-empty">
       <image class="empty-illustration" src="/assets/xiaoduangong/search-empty.png" mode="aspectFit" />
       <text class="search-section-title">暂时没找到</text>
-      <text class="result-meta">{{activeKw ? '让同学知道你在找什么' : '也可以换个筛选条件看看'}}</text>
+      <text class="result-meta">{{activeKw ? '发个求购，让同学来找你' : '也可以换个筛选条件看看'}}</text>
+      <text class="empty-slogan">拉满小短弓，亮出你的本事</text>
       <button class="search-submit" bindtap="goPublishWanted">发布需求</button>
     </view>
     <view wx:if="{{loadingMore}}" class="loading-wrap"><view class="spinner"></view></view>
   </block>
+
+  <view wx:if="{{showLoginModal}}" class="mask" bindtap="closeLoginModal"></view>
+  <view wx:if="{{showLoginModal}}" class="sheet login-modal">
+    <view class="lm-grip"></view>
+    <view class="lm-emoji-wrap"><view class="mk-icon icon-search lm-ic"></view></view>
+    <view class="lm-title">登录后即可发布求购</view>
+    <view class="lm-sub">发布后同学看到，会主动联系你</view>
+    <view class="btn block lm-go" bindtap="goLoginFromModal">去登录</view>
+    <view class="lm-later tap" bindtap="closeLoginModal">先逛逛</view>
+  </view>
 </view>
