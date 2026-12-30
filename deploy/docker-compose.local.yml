@@ -46,6 +46,7 @@ services:
       - "127.0.0.1:18082:80"
     volumes:
       - upload:/data/mk/upload:ro
+      - ./legal:/data/mk/legal:ro
     configs:
       - source: gateway
         target: /etc/nginx/conf.d/default.conf
@@ -63,6 +64,14 @@ configs:
         }
         location /mk/upload/ {
           alias /data/mk/upload/;
+        }
+        location = /mk/agreement.html {
+          alias /data/mk/legal/agreement.html;
+          default_type text/html;
+        }
+        location = /mk/privacy.html {
+          alias /data/mk/legal/privacy.html;
+          default_type text/html;
         }
       }
 

@@ -1,6 +1,7 @@
 package com.campusmarket.app.module.admin;
 
 import com.campusmarket.app.web.admin.AdminContext;
+import com.campusmarket.app.web.auth.AuthPrincipal;
 import com.campusmarket.app.web.auth.JwtUtil;
 import com.campusmarket.app.web.auth.TokenBlacklist;
 import com.campusmarket.common.api.ErrorCode;
@@ -19,6 +20,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -101,9 +103,10 @@ public class AdminService {
         }
         adminMapper.touchLogin(admin.getId(), ip);
 
-        String token = jwtUtil.issue(admin.getId(), admin.getSchoolId(), JwtUtil.SCOPE_ADMIN);
+        long adminTtl = jwtUtil.adminTtlSeconds();
+        String token = jwtUtil.issue(admin.getId(), admin.getSchoolId(), JwtUtil.SCOPE_ADMIN, adminTtl);
         log.info("管理员登录 id={} username={} ip={}", admin.getId(), username, ip);
-        return new AdminVO.LoginResult(token, jwtUtil.ttlSeconds(),
+        return new AdminVO.LoginResult(token, adminTtl,
                 new AdminVO.AdminInfo(String.valueOf(admin.getId()), admin.getUsername(),
                         admin.getRealName(), admin.getRoleCode(),
                         admin.getSchoolId() == null ? null : String.valueOf(admin.getSchoolId()),
@@ -112,8 +115,31 @@ public class AdminService {
 
     // ---------------------------------------------------------------- AD02 退出
 
-    public void logout(com.campusmarket.app.web.auth.AuthPrincipal principal) {
+    public void logout(AuthPrincipal principal) {
         tokenBlacklist.revoke(principal);
+    }
+
+    public void changeMyPassword(AuthPrincipal principal, String oldPassword, String newPassword,
+                                 String ip, String ua) {
+        AdminWithRole admin = adminMapper.selectById(principal.uid().intValue());
+        if (admin == null || admin.getStatus() == null || admin.getStatus() != 0) {
+            throw new BizException(ErrorCode.UNAUTHORIZED);
+        }
+        if (oldPassword == null || !encoder.matches(oldPassword, admin.getPassword())) {
+            throw BizException.paramInvalid("原密码不正确");
+        }
+        if (newPassword == null || newPassword.length() < 8) {
+            throw BizException.paramInvalid("新密码至少 8 位");
+        }
+        if (encoder.matches(newPassword, admin.getPassword())) {
+            throw BizException.paramInvalid("新密码不能与原密码相同");
+        }
+        adminMapper.updatePassword(admin.getId(), encoder.encode(newPassword));
+        tokenBlacklist.revoke(principal);
+        AdminContext ctx = new AdminContext(admin.getId(), admin.getUsername(), admin.getRealName(),
+                admin.getRoleCode(), admin.getSchoolId(), Set.of());
+        log(ctx, "CHANGE_PASSWORD", "ADMIN", (long) admin.getId(), null,
+                Map.of("username", admin.getUsername()), ip, ua);
     }
 
     // ---------------------------------------------------------------- AD03 我的信息

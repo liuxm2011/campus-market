@@ -9,7 +9,7 @@ const loading = ref(false)
 const rows = ref([])
 const kw = ref('')
 const dlg = ref(false)
-const current = ref({ key: '', value: '', remark: '', valueType: '' })
+const current = ref({ key: '', oldValue: '', value: '', remark: '', valueType: '' })
 
 // 只有费率是比例值（[0,1]）；mk.fee.min 是金额（如 0.50 元），不在此列
 const FEE_KEYS = ['mk.fee.rate']
@@ -28,7 +28,7 @@ function wordCount(value) {
   return String(value || '').split(/[，,、;；\s]+/).map(s => s.trim()).filter(s => s.length >= 2).length
 }
 function openEdit(row) {
-  current.value = { ...row, value: row.value }
+  current.value = { ...row, oldValue: row.value, value: row.value }
   dlg.value = true
 }
 async function save() {
@@ -86,7 +86,7 @@ onMounted(load)
 
     <el-dialog v-model="dlg" width="460px" :title="'修改参数：' + current.key">
       <el-form label-width="70px">
-        <el-form-item label="当前值"><span class="num">{{ current.value }}</span></el-form-item>
+        <el-form-item label="当前值"><span class="num">{{ current.oldValue }}</span></el-form-item>
         <el-form-item label="新值">
           <el-input v-if="current.key === WORDS_KEY" v-model="current.value" type="textarea" :rows="6"
                     placeholder="每行一个词，或用逗号/顿号分隔；少于 2 字的词不会生效" />

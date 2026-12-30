@@ -12,9 +12,13 @@ const page = ref(1)
 const pageSize = 20
 const createDlg = ref(false)
 const editDlg = ref(false)
+const resetDlg = ref(false)
 const editing = ref(null)
+const resetTarget = ref(null)
 const form = ref({})
+const resetForm = ref({ newPassword: '', confirmPassword: '' })
 const roles = ref([])
+const schools = ref([])
 
 async function load() {
   loading.value = true
@@ -26,6 +30,12 @@ async function load() {
 }
 async function loadRoles() {
   try { roles.value = await get('/mk/api/admin/roles') } catch { /* 非超管没有 role 权限时忽略 */ }
+}
+async function loadSchools() {
+  try {
+    const data = await get('/mk/api/admin/schools?page=1&pageSize=200')
+    schools.value = data?.list || []
+  } catch { /* 无学校权限时忽略 */ }
 }
 function openCreate() {
   form.value = { username: '', password: '', realName: '', roleId: undefined, schoolId: null }
@@ -57,10 +67,34 @@ function openEdit(row) {
 }
 async function submitEdit() {
   try {
-    await put('/mk/api/admin/admins/' + editing.value.id, form.value)
+    await put('/mk/api/admin/admins/' + editing.value.id, {
+      ...form.value,
+      schoolId: form.value.schoolId || null
+    })
     ElMessage.success('已保存')
     editDlg.value = false
     load()
+  } catch (e) { showErr(e) }
+}
+function openReset(row) {
+  resetTarget.value = row
+  resetForm.value = { newPassword: '', confirmPassword: '' }
+  resetDlg.value = true
+}
+async function submitReset() {
+  const { newPassword, confirmPassword } = resetForm.value
+  if (!newPassword || newPassword.length < 8) {
+    ElMessage.warning('新密码至少 8 位')
+    return
+  }
+  if (newPassword !== confirmPassword) {
+    ElMessage.warning('两次输入的新密码不一致')
+    return
+  }
+  try {
+    await post(`/mk/api/admin/admins/${resetTarget.value.id}/reset-password`, { newPassword })
+    ElMessage.success('密码已重置')
+    resetDlg.value = false
   } catch (e) { showErr(e) }
 }
 async function toggleStatus(row) {
@@ -72,7 +106,7 @@ async function toggleStatus(row) {
     load()
   } catch (e) { showErr(e) }
 }
-onMounted(() => { load(); loadRoles() })
+onMounted(() => { load(); loadRoles(); loadSchools() })
 </script>
 
 <template>
@@ -94,9 +128,10 @@ onMounted(() => { load(); loadRoles() })
         </template>
       </el-table-column>
       <el-table-column prop="lastLoginTime" label="最近登录" width="160" />
-      <el-table-column label="操作" width="150" fixed="right">
+      <el-table-column label="操作" width="210" fixed="right">
         <template #default="{ row }">
           <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+          <el-button link type="warning" @click="openReset(row)">重置密码</el-button>
           <el-button link :type="row.status === 0 ? 'danger' : 'success'" @click="toggleStatus(row)">
             {{ row.status === 0 ? '停用' : '启用' }}
           </el-button>
@@ -121,6 +156,11 @@ onMounted(() => { load(); loadRoles() })
             <el-option v-for="r in roles" :key="r.id" :value="Number(r.id)" :label="`${r.name}（${r.code}）`" />
           </el-select>
         </el-form-item>
+        <el-form-item label="数据范围">
+          <el-select v-model="form.schoolId" clearable filterable placeholder="全平台（不限学校）" style="width:100%">
+            <el-option v-for="s in schools" :key="s.id" :value="Number(s.id)" :label="s.name" />
+          </el-select>
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="createDlg = false">取消</el-button>
@@ -136,6 +176,11 @@ onMounted(() => { load(); loadRoles() })
             <el-option v-for="r in roles" :key="r.id" :value="Number(r.id)" :label="`${r.name}（${r.code}）`" />
           </el-select>
         </el-form-item>
+        <el-form-item label="数据范围">
+          <el-select v-model="form.schoolId" clearable filterable placeholder="全平台（不限学校）" style="width:100%">
+            <el-option v-for="s in schools" :key="s.id" :value="Number(s.id)" :label="s.name" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="状态">
           <el-radio-group v-model="form.status">
             <el-radio :value="0">启用</el-radio><el-radio :value="1">停用</el-radio>
@@ -145,6 +190,21 @@ onMounted(() => { load(); loadRoles() })
       <template #footer>
         <el-button @click="editDlg = false">取消</el-button>
         <el-button type="primary" @click="submitEdit">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="resetDlg" :title="'重置密码：' + resetTarget?.username" width="420px">
+      <el-form label-width="88px" @keyup.enter="submitReset">
+        <el-form-item label="新密码" required>
+          <el-input v-model="resetForm.newPassword" type="password" show-password placeholder="至少 8 位" />
+        </el-form-item>
+        <el-form-item label="确认新密码" required>
+          <el-input v-model="resetForm.confirmPassword" type="password" show-password placeholder="再次输入新密码" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="resetDlg = false">取消</el-button>
+        <el-button type="primary" @click="submitReset">确认重置</el-button>
       </template>
     </el-dialog>
   </div>

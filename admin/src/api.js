@@ -3,6 +3,7 @@ import { resetMenusReady } from './router'
 
 const TOKEN_KEY = 'mk_admin_token'
 const MENUS_KEY = 'mk_admin_menus'
+const ADMIN_INFO_KEY = 'mk_admin_info'
 
 export function getToken() {
   return localStorage.getItem(TOKEN_KEY) || ''
@@ -13,9 +14,26 @@ export function setToken(t) {
 export function clearToken() {
   localStorage.removeItem(TOKEN_KEY)
   localStorage.removeItem(MENUS_KEY)
+  localStorage.removeItem(ADMIN_INFO_KEY)
   // 401 属于会话失效：路由守卫的首拉标记必须一并重置，
   // 否则同一会话内换账号登录不会重新拉 /admin/me（menusReady 仍为 true）
   resetMenusReady()
+}
+
+export function getAdminInfo() {
+  try {
+    const raw = localStorage.getItem(ADMIN_INFO_KEY)
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
+  }
+}
+export function setAdminInfo(admin) {
+  if (admin) {
+    localStorage.setItem(ADMIN_INFO_KEY, JSON.stringify(admin))
+  } else {
+    localStorage.removeItem(ADMIN_INFO_KEY)
+  }
 }
 
 /**
@@ -48,6 +66,7 @@ export function fetchMenus() {
       .then(data => {
         const menus = (data && data.menus) || []
         setMenus(menus)
+        setAdminInfo((data && data.admin) || null)
         return menus
       })
       .catch(() => {

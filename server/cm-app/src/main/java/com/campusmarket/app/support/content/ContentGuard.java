@@ -107,16 +107,15 @@ public class ContentGuard {
     }
 
     /**
-     * 命中即抛 {@code 1009}，并把命中词放进 {@code data.words} 供前端标红。
+     * 命中即抛 {@code 1009}，不回显违禁词本身。
      *
      * @throws BizException 内容违规
      */
     public void assertClean(String... texts) {
         List<String> hits = scan(texts);
         if (!hits.isEmpty()) {
-            // 文案不回显违禁词本身：回显等于告诉发帖人「换个词就能过」
-            throw BizException.withPayload(ErrorCode.CONTENT_REJECTED,
-                    "内容包含违规信息，请修改后重试", java.util.Map.of("words", hits));
+            // 文案与载荷均不回显违禁词本身：回显等于告诉发帖人「换个词就能过」
+            throw new BizException(ErrorCode.CONTENT_REJECTED, "内容包含违规信息，请修改后重试");
         }
     }
 

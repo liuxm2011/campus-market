@@ -95,15 +95,12 @@ Page({
     wx.navigateTo({ url: '/pages/alert-settings/index' })
   },
   onAgreement() {
-    wx.navigateTo({ url: '/pages/agreement/index' })
+    const url = this._agreementUrl ? `&url=${encodeURIComponent(this._agreementUrl)}` : ''
+    wx.navigateTo({ url: `/pages/agreement/index?tab=agreement${url}` })
   },
   onPrivacy() {
-    // 隐私政策：有 URL 走 webview 复用 agreement 页承载；没有就跳协议页（同源内容）
-    if (this._privacyUrl) {
-      wx.navigateTo({ url: `/pages/agreement/index?url=${encodeURIComponent(this._privacyUrl)}` })
-    } else {
-      wx.navigateTo({ url: '/pages/agreement/index' })
-    }
+    const url = this._privacyUrl ? `&url=${encodeURIComponent(this._privacyUrl)}` : ''
+    wx.navigateTo({ url: `/pages/agreement/index?tab=privacy${url}` })
   },
   onAbout() {
     wx.showModal({

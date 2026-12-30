@@ -117,6 +117,7 @@ cm:
     # 生成方式：openssl rand -base64 48
     secret: ${MK_JWT_SECRET:}
     ttl-days: ${MK_JWT_TTL_DAYS:30}
+    admin-ttl-hours: ${MK_ADMIN_JWT_TTL_HOURS:24}
 
   # 上传：磁盘路径与对外 URL 前缀分离，换 CDN 只改 url-prefix 不搬文件
   # nginx 把 /mk/upload/ 直接映射到 base-dir，不经过后端进程

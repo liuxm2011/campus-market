@@ -18,8 +18,9 @@
     </block>
     <block wx:else>
       <view class="account-heading">授权手机号</view>
-      <view class="account-note">用于交易联系，一个手机号可绑定一个账号。</view>
+      <view class="account-note">用于发布或联系同学，一个手机号可绑定一个账号。</view>
       <button class="account-button account-primary login-main" open-type="getPhoneNumber" bindgetphonenumber="onPhone" loading="{{logging}}" disabled="{{logging}}">授权手机号</button>
+      <button class="account-button login-cancel" bindtap="onSkipPhone" disabled="{{logging}}">暂不绑定，先逛逛</button>
       <view class="account-note phone-footer">手机号不会在公开列表里显示。</view>
     </block>
   </view>
@@ -29,7 +30,7 @@
       <label class="agree-label">
         <checkbox class="agree-box" checked="{{agreed}}" color="#3636D8" />
         <view class="agree-text">
-          我已阅读并同意<text class="login-legal-link" catchtap="goAgreement">《用户协议》</text>和<text class="login-legal-link" catchtap="goAgreement">《隐私政策》</text>
+          我已阅读并同意<text class="login-legal-link" data-tab="agreement" catchtap="goAgreement">《用户协议》</text>和<text class="login-legal-link" data-tab="privacy" catchtap="goAgreement">《隐私政策》</text>
         </view>
       </label>
     </checkbox-group>

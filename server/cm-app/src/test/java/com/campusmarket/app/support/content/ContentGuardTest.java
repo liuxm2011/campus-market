@@ -8,6 +8,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -73,15 +74,15 @@ class ContentGuardTest {
     }
 
     @Test
-    @DisplayName("命中后抛 1009 且 data.words 有值，但文案不回显违禁词")
-    void throwsWithWordsPayload() {
+    @DisplayName("命中后抛 1009 且文案与 payload 均不回显违禁词")
+    void throwsWithoutWordsPayload() {
         var e = assertThrows(com.campusmarket.common.exception.BizException.class,
                 () -> guard.assertClean("标题", "办假证找我"));
         assertEquals(1009, e.getErrorCode().getCode());
         assertTrue(e.getMessage().contains("违规"));
         // 不能把命中的词回显给用户——回显等于告诉他「换个写法就能过」
         assertFalse(e.getMessage().contains("办假证"));
-        assertTrue(e.getPayload() instanceof java.util.Map<?, ?>);
+        assertNull(e.getPayload());
     }
 
     @Test

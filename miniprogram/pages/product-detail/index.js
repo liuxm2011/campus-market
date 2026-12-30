@@ -25,6 +25,8 @@ Page({
     // 联系方式弹窗：文本支持长按选中，剪贴板受限时仍能手动复制
     showContact: false,
     contactRows: [],
+    // 举报确认弹窗
+    showReportModal: false,
     // 私密留言：商品详情内嵌线程弹层（仅买家卖家双方可见）
     showMsgSheet: false,
     msgView: 'thread',     // sessions=会话列表（卖家多买家）/ thread=单人线程
@@ -491,20 +493,11 @@ Page({
       wx.showToast({ title: '演示模式不会联系真实客服', icon: 'none' })
       return
     }
-    wx.showModal({
-      title: '举报该商品',
-      content: '若商品信息不实、涉嫌违禁或欺诈，请通过客服提交举报，平台会尽快核实处理。',
-      confirmText: '联系客服',
-      success: res => {
-        if (!res.confirm) return
-        wx.openCustomerServiceChat &&
-          wx.openCustomerServiceChat({
-            extInfo: { url: '' },
-            corpId: '',
-            fail: () => wx.showToast({ title: '客服暂不可用，请稍后再试', icon: 'none' })
-          })
-      }
-    })
+    this.setData({ showReportModal: true })
+  },
+
+  closeReportModal() {
+    this.setData({ showReportModal: false })
   },
 
   goCategory() {

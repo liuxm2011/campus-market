@@ -185,6 +185,58 @@
   text-align: center;
 }
 
+/* ============ 举报确认弹窗 ============ */
+.report-sheet {
+  padding: 8rpx 48rpx calc(40rpx + env(safe-area-inset-bottom));
+}
+.rs-head {
+  margin: 24rpx 0 12rpx;
+  font-size: 32rpx;
+  font-weight: 600;
+  color: var(--ink);
+  text-align: center;
+}
+.rs-desc {
+  font-size: 25rpx;
+  line-height: 1.6;
+  color: var(--sub);
+  text-align: center;
+}
+.rs-meta {
+  margin-top: 24rpx;
+  padding: 16rpx 22rpx;
+  border-radius: 16rpx;
+  background: var(--soft-2);
+}
+.rs-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 20rpx;
+  padding: 8rpx 0;
+}
+.rs-label { flex: none; font-size: 24rpx; color: var(--sub); }
+.rs-value {
+  flex: 1;
+  text-align: right;
+  font-size: 25rpx;
+  font-weight: 500;
+  color: var(--ink);
+  word-break: break-all;
+}
+.rs-contact {
+  width: 100%;
+  margin: 30rpx 0 0;
+  line-height: normal;
+}
+.rs-cancel {
+  margin-top: 20rpx;
+  padding: 12rpx;
+  font-size: 27rpx;
+  color: var(--hint);
+  text-align: center;
+}
+
 /* ============ 私密留言弹层 ============ */
 .msg-sheet {
   display: flex;

@@ -1,4 +1,4 @@
-const { explicitLogin, api, consumeAfterLogin, resetPhoneCheck } = require('../../utils/request')
+const { doLogin, markLogged, clearAuth, api, consumeAfterLogin, resetPhoneCheck } = require('../../utils/request')
 const app = getApp()
 
 Page({
@@ -33,7 +33,7 @@ Page({
     this.setData({ agreed: (e.detail.value || []).length > 0 })
   },
 
-  /** 第一步：微信一键登录（explicitLogin 打「真登录」标记）。
+  /** 第一步：微信一键登录（先取 token，待确认已绑手机号后再打「真登录」标记）。
       隐私合规整改：非演示模式下未自主勾选协议一律拦截，不进入微信授权 */
   async onLogin() {
     if (this.data.logging) return
@@ -43,12 +43,13 @@ Page({
     }
     this.setData({ logging: true })
     try {
-      await explicitLogin()
+      await doLogin()
       // v1.3.2 自愈：token 里没有学校（旧 token 遗留/时序问题）时，先补 A05 再查手机号
       await this.ensureTokenSchool()
-      // 登录成功：查手机号状态——没绑则留在本页进入第二步
+      // 登录成功：查手机号状态——没绑则留在本页进入第二步，绑定完成前不写 mk_logged_explicit
       const me = await api.get('/user/me')
-      if (me.hasPhone) {
+      if (me.hasPhone || this.data.demoMode) {
+        markLogged()
         await this.syncGuestSchool()
         wx.showToast({ title: '登录成功', icon: 'success' })
         this.goBack()
@@ -81,14 +82,15 @@ Page({
   async onPhone(e) {
     // 用户点「拒绝」：detail 无 code
     if (!e.detail || !e.detail.code) {
-      wx.showToast({ title: '需要手机号授权才能交易', icon: 'none' })
+      wx.showToast({ title: '需要手机号授权才能发布或联系同学', icon: 'none' })
       return
     }
     if (this.data.logging) return
     this.setData({ logging: true })
     try {
       await api.post('/user/phone', { code: e.detail.code })
-      // 绑号成功 = 真用户达成：重置手机号核实缓存，requireLogin 后续直接放行
+      // 绑号成功 = 真用户达成：写入真登录标记并重置手机号核实缓存，requireLogin 后续直接放行
+      markLogged()
       resetPhoneCheck()
       // v1.3.2：绑号后同样自愈学校（绑号路径返回前必须保证 token 有学校）
       await this.ensureTokenSchool()
@@ -96,7 +98,7 @@ Page({
       wx.showToast({ title: '手机号已绑定', icon: 'success' })
       setTimeout(() => this.goBack(), 500)
     } catch (err) {
-      wx.showToast({ title: err.message || '绑定失败，请重试' , icon: 'none' })
+      wx.showToast({ title: err.message || '绑定失败，请重试', icon: 'none' })
     } finally {
       this.setData({ logging: false })
     }
@@ -146,13 +148,27 @@ Page({
     }
   },
 
+  /** 暂不绑定手机号：清理半登录态，回到游客浏览 */
+  onSkipPhone() {
+    clearAuth()
+    consumeAfterLogin()
+    this.setData({ needPhone: false })
+    const pages = getCurrentPages()
+    if (pages.length > 1) {
+      wx.navigateBack()
+    } else {
+      wx.switchTab({ url: '/pages/home/index' })
+    }
+  },
+
   /** 用户不想登录，返回继续浏览（游客态继续有效） */
   onCancel() {
     this.goBack()
   },
 
   /** 协议可点（合规：用户同意前必须能查看协议全文） */
-  goAgreement() {
-    wx.navigateTo({ url: '/pages/agreement/index' })
+  goAgreement(e) {
+    const tab = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.tab) || 'agreement'
+    wx.navigateTo({ url: `/pages/agreement/index?tab=${tab}` })
   }
 })

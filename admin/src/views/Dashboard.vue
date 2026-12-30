@@ -1,54 +1,100 @@
 <script setup>
 // AD34 总览 + AD35 趋势（ECharts 折线）：纯信息撮合模式的商品/求购/用户/消息四维指标
-import { ref, onMounted } from 'vue'
+import { ref, nextTick, onMounted, onUnmounted } from 'vue'
 import * as echarts from 'echarts'
 import { get } from '../api'
+import { showErr } from '../err'
 
 const ov = ref(null)
+const loadError = ref('')
 const trendRange = ref(7)
 const trendMetric = ref('product')
+const chartEl = ref(null)
 let chart = null
 
-const METRIC_NAME = { product: '新增商品', wanted: '新增求购', user: '新增用户' }
+const METRIC_META = {
+  product: { name: '新增商品', yAxisName: '商品数（件）' },
+  wanted: { name: '新增求购', yAxisName: '求购数（条）' },
+  user: { name: '新增用户', yAxisName: '用户数（人）' }
+}
+
+function onResize() {
+  chart?.resize()
+}
 
 async function loadOverview() {
-  ov.value = await get('/mk/api/admin/dashboard/overview')
-}
-async function loadTrend() {
-  const data = await get(`/mk/api/admin/dashboard/trend?metric=${trendMetric.value}&range=${trendRange.value}`)
-  const list = data.list || []
-  const dates = list.map(x => x.date)
-  const counts = list.map(x => Number(x.count))
-  const option = {
-    tooltip: { trigger: 'axis' },
-    legend: { data: [METRIC_NAME[trendMetric.value] || '新增'] },
-    grid: { left: 48, right: 32, top: 36, bottom: 28 },
-    xAxis: { type: 'category', data: dates },
-    yAxis: { type: 'value', name: '数量' },
-    series: [{
-      name: METRIC_NAME[trendMetric.value] || '新增',
-      type: 'line',
-      smooth: true,
-      data: counts,
-      areaStyle: { opacity: 0.12 }
-    }]
+  loadError.value = ''
+  try {
+    ov.value = await get('/mk/api/admin/dashboard/overview')
+  } catch (e) {
+    loadError.value = e?.msg || e?.message || '工作台数据加载失败'
+    showErr(e)
+    throw e
   }
-  if (!chart) chart = echarts.init(document.getElementById('trend-chart'))
-  chart.setOption(option, true)
-}
-function onMetricChange() {
-  loadTrend().catch(() => {})
 }
 
-onMounted(async () => {
-  await loadOverview().catch(() => {})
-  await loadTrend().catch(() => {})
-  window.addEventListener('resize', () => chart && chart.resize())
+async function loadTrend() {
+  try {
+    const data = await get(`/mk/api/admin/dashboard/trend?metric=${trendMetric.value}&range=${trendRange.value}`)
+    const list = data.list || []
+    const dates = list.map(x => x.date)
+    const counts = list.map(x => Number(x.count))
+    const meta = METRIC_META[trendMetric.value] || { name: '新增', yAxisName: '数量' }
+    const option = {
+      tooltip: { trigger: 'axis' },
+      legend: { data: [meta.name] },
+      grid: { left: 56, right: 32, top: 36, bottom: 28 },
+      xAxis: { type: 'category', data: dates },
+      yAxis: { type: 'value', name: meta.yAxisName },
+      series: [{
+        name: meta.name,
+        type: 'line',
+        smooth: true,
+        data: counts,
+        areaStyle: { opacity: 0.12 }
+      }]
+    }
+    await nextTick()
+    if (!chartEl.value) return
+    if (!chart) chart = echarts.init(chartEl.value)
+    chart.setOption(option, true)
+  } catch (e) {
+    showErr(e)
+  }
+}
+
+async function loadAll() {
+  try {
+    await loadOverview()
+  } catch {
+    return
+  }
+  await loadTrend()
+}
+
+function onMetricChange() {
+  loadTrend()
+}
+
+onMounted(() => {
+  loadAll()
+  window.addEventListener('resize', onResize)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('resize', onResize)
+  chart?.dispose()
+  chart = null
 })
 </script>
 
 <template>
   <div>
+    <el-alert v-if="loadError" :title="loadError" type="error" show-icon :closable="false" style="margin-bottom:16px">
+      <template #default>
+        <el-button link type="primary" @click="loadAll">重试</el-button>
+      </template>
+    </el-alert>
     <template v-if="ov">
       <div class="stat-grid">
         <div class="stat-card">
@@ -85,7 +131,7 @@ onMounted(async () => {
             <el-option :value="90" label="近 90 天" />
           </el-select>
         </div>
-        <div id="trend-chart" style="height:300px"></div>
+        <div ref="chartEl" id="trend-chart" style="height:300px"></div>
       </div>
     </template>
   </div>

@@ -128,9 +128,13 @@ public class WxApiClient {
      * 缓存进 Redis（fail 后不缓存，直接抛错让上层折叠成「稍后重试」）。
      */
     public String accessToken() {
-        String cached = redisTemplate.opsForValue().get(ACCESS_TOKEN_KEY);
-        if (cached != null && !cached.isBlank()) {
-            return cached;
+        try {
+            String cached = redisTemplate.opsForValue().get(ACCESS_TOKEN_KEY);
+            if (cached != null && !cached.isBlank()) {
+                return cached;
+            }
+        } catch (Exception e) {
+            log.warn("读取 access_token 缓存失败（Redis 不可用，降级直连微信）：{}", e.getMessage());
         }
         if (appid == null || appid.isBlank() || secret == null || secret.isBlank()) {
             log.error("WX_APPID / WX_APP_SECRET 未配置，无法获取 access_token");

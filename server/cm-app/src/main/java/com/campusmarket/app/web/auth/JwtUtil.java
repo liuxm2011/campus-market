@@ -10,6 +10,7 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -47,9 +48,16 @@ public class JwtUtil {
 
     private final SecretKey key;
     private final long ttlSeconds;
+    private final long adminTtlSeconds;
 
+    public JwtUtil(String secret, int ttlDays) {
+        this(secret, ttlDays, 24);
+    }
+
+    @Autowired
     public JwtUtil(@Value("${cm.jwt.secret}") String secret,
-                   @Value("${cm.jwt.ttl-days:7}") int ttlDays) {
+                   @Value("${cm.jwt.ttl-days:7}") int ttlDays,
+                   @Value("${cm.jwt.admin-ttl-hours:24}") int adminTtlHours) {
         if (secret == null || secret.isBlank()) {
             throw new IllegalStateException("cm.jwt.secret 未配置（环境变量 MK_JWT_SECRET），服务拒绝启动");
         }
@@ -61,11 +69,17 @@ public class JwtUtil {
         }
         this.key = Keys.hmacShaKeyFor(bytes);
         this.ttlSeconds = Math.max(1, ttlDays) * 86_400L;
+        this.adminTtlSeconds = Math.max(1, adminTtlHours) * 3_600L;
     }
 
     /** token 有效期（秒），登录响应里的 {@code expiresIn} */
     public long ttlSeconds() {
         return ttlSeconds;
+    }
+
+    /** 管理端 token 有效期（秒），默认 24 小时 */
+    public long adminTtlSeconds() {
+        return adminTtlSeconds;
     }
 
     /**
@@ -82,6 +96,11 @@ public class JwtUtil {
      * 用户 token 打管理接口、管理 token 打用户接口都在拦截器层被拒（防止横向越权）。
      */
     public String issue(long uid, Integer schoolId, String scope) {
+        return issue(uid, schoolId, scope, ttlSeconds);
+    }
+
+    /** 签发（指定 scope 与自定义有效期秒数） */
+    public String issue(long uid, Integer schoolId, String scope, long ttlSeconds) {
         Date now = new Date();
         Date exp = new Date(now.getTime() + ttlSeconds * 1000L);
         JwtBuilder builder = Jwts.builder()

@@ -188,6 +188,31 @@
     <view class="cs-close tap" bindtap="closeContact">关闭</view>
   </view>
 
+  <!-- 举报确认弹窗 -->
+  <view wx:if="{{showReportModal}}" class="mask" bindtap="closeReportModal"></view>
+  <view wx:if="{{showReportModal}}" class="sheet report-sheet">
+    <view class="grab"></view>
+    <view class="rs-head">举报该商品</view>
+    <view class="rs-desc">若商品信息不实、涉嫌违禁或欺诈，请通过在线客服提交举报，平台会尽快核实处理。</view>
+    <view class="rs-meta">
+      <view class="rs-row">
+        <text class="rs-label">商品编号</text>
+        <text class="rs-value" user-select>{{id}}</text>
+      </view>
+      <view wx:if="{{p && p.title}}" class="rs-row">
+        <text class="rs-label">商品标题</text>
+        <text class="rs-value" user-select>{{p.title}}</text>
+      </view>
+    </view>
+    <button
+      class="btn block rs-contact"
+      open-type="contact"
+      session-from="report_product_{{id}}"
+      bindtap="closeReportModal"
+    >联系在线客服举报</button>
+    <view class="rs-cancel tap" bindtap="closeReportModal">取消</view>
+  </view>
+
   <!-- 私密留言弹层（v1.5 / v1.6 分组会话） -->
   <view wx:if="{{showMsgSheet}}" class="mask" bindtap="closeMsgSheet"></view>
   <view wx:if="{{showMsgSheet}}" class="sheet msg-sheet"

@@ -2,36 +2,65 @@
   <view class="doc">
     <view class="agreement-head">
       <image src="/assets/xiaoduangong/logo.png" class="agreement-logo" mode="aspectFit" aria-hidden="true" />
-      <view class="h1">小短弓用户协议与隐私指引</view>
+      <view class="h1">{{mode === 'privacy' ? '小短弓隐私政策' : '小短弓用户协议'}}</view>
       <view class="meta">版本 {{version}} · 生效日 2026-10-26</view>
     </view>
 
-    <view class="h2">一、我们收集什么</view>
-    <view class="p">为提供校园信息撮合服务，我们仅收集以下必要信息：</view>
-    <view class="li">1. 微信登录凭证（openid）：用于账号识别，不涉及您的微信密码；</view>
-    <view class="li">2. 您主动填写的昵称与头像：用于商品与求购信息展示；</view>
-    <view class="li">3. 您发布的商品信息、求购信息与图片；</view>
-    <view class="li">4. 您主动填写的联系方式（手机号/微信/QQ）：仅在商品详情中向登录用户按配额展示，用于买卖双方私下联系；</view>
-    <view class="li">5. 相册权限：仅在你主动选择图片上传时使用（发布商品、发布求购）。</view>
+    <view class="agreement-tabs" role="tablist">
+      <view
+        class="agreement-tab {{mode === 'agreement' ? 'on' : ''}}"
+        data-mode="agreement"
+        bindtap="onSwitchMode"
+        aria-role="tab"
+        aria-selected="{{mode === 'agreement'}}"
+      >用户协议</view>
+      <view
+        class="agreement-tab {{mode === 'privacy' ? 'on' : ''}}"
+        data-mode="privacy"
+        bindtap="onSwitchMode"
+        aria-role="tab"
+        aria-selected="{{mode === 'privacy'}}"
+      >隐私政策</view>
+    </view>
 
-    <view class="h2">二、我们如何使用</view>
-    <view class="p">上述信息仅用于：账号登录、商品与求购信息展示、买卖撮合、降价与求购提醒（在你授权订阅消息额度内推送）。平台不参与交易资金流转，不会收集或保存你的支付信息。我们不会：向第三方出售你的信息、将你的联系方式展示给商品无关人员、用你的信息做广告画像。</view>
+    <block wx:if="{{mode === 'agreement'}}">
+      <view class="h2">一、平台定位与服务规则</view>
+      <view class="li">· 平台仅提供校园闲置与求购信息发布及撮合服务，不经手交易资金，不提供担保交易、退款或仲裁；</view>
+      <view class="li">· 买卖双方应自行核实商品情况与对方身份，建议线下当面验货后再付款；</view>
+      <view class="li">· 请勿在未验货前提前支付定金或全款，谨防诈骗；发现异常请及时举报；</view>
+      <view class="li">· 求购信息同样不涉及资金，谈妥后由同学自行发布物品或服务完成撮合。</view>
 
-    <view class="h2">三、你的权利</view>
-    <view class="li">· 随时在「设置」中退出登录；</view>
-    <view class="li">· 注销账号：发布商品下架删除、收藏与求购记录清理（入口：设置 → 注销账号）；</view>
-    <view class="li">· 注销前请自行保存需要保留的信息，注销后不可恢复。</view>
+      <view class="h2">二、学籍说明</view>
+      <view class="p">平台展示的「学生」身份为用户自行选择学校，平台未接入校园卡或学信网核验。请线下交流与交接时注意核实对方身份。</view>
 
-    <view class="h2">四、交易规则要点</view>
-    <view class="li">· 平台仅提供信息发布与撮合服务，不经手交易资金，不提供担保交易、退款或仲裁；</view>
-    <view class="li">· 买卖双方应自行核实商品情况与对方身份，建议线下当面验货后再付款；</view>
-    <view class="li">· 请勿在未验货前提前支付定金或全款，谨防诈骗；发现异常请及时举报；</view>
-    <view class="li">· 求购信息同样不涉及资金，谈妥后由同学自行发布物品或服务完成撮合。</view>
+      <view class="h2">三、账号管理与注销</view>
+      <view class="li">· 随时在「设置」中退出登录；</view>
+      <view class="li">· 注销账号：发布商品下架删除、收藏与求购记录清理（入口：设置 → 注销账号）；</view>
+      <view class="li">· 注销前请自行保存需要保留的信息，注销后不可恢复。</view>
 
-    <view class="h2">五、学籍说明</view>
-    <view class="p">平台展示的「学生」身份为用户自行选择学校，平台未接入校园卡或学信网核验。请交易时注意核实对方身份。</view>
+      <view class="h2">四、联系我们</view>
+      <view class="p">小程序内「设置 → 意见反馈」，或发送邮件至 <text class="agreement-mail" user-select>support@hyfastservice.com</text>。</view>
+    </block>
 
-    <view class="h2">六、联系我们</view>
-    <view class="p">小程序内「设置 → 联系客服」，或发送邮件至客服邮箱。</view>
+    <block wx:else>
+      <view class="h2">一、我们收集什么</view>
+      <view class="p">为提供校园信息撮合服务，我们仅收集以下必要信息：</view>
+      <view class="li">1. 微信登录凭证（openid）：用于账号识别，不涉及您的微信密码；</view>
+      <view class="li">2. 您主动填写的昵称与头像：用于商品与求购信息展示；</view>
+      <view class="li">3. 您发布的商品信息、求购信息与图片；</view>
+      <view class="li">4. 您主动填写或授权的联系方式（手机号/微信/QQ）：仅在商品详情中向登录用户按配额展示，用于买卖双方私下联系；</view>
+      <view class="li">5. 相册权限：仅在你主动选择图片上传时使用（发布商品、发布求购）。</view>
+
+      <view class="h2">二、我们如何使用</view>
+      <view class="p">上述信息仅用于：账号登录、商品与求购信息展示、买卖撮合、降价与求购提醒（在你授权订阅消息额度内推送）。平台不参与交易资金流转，不会收集或保存你的支付信息。我们不会：向第三方出售你的信息、将你的联系方式展示给商品无关人员、用你的信息做广告画像。</view>
+
+      <view class="h2">三、你的权利</view>
+      <view class="li">· 随时在「设置」中退出登录；</view>
+      <view class="li">· 注销账号：发布商品下架删除、收藏与求购记录清理（入口：设置 → 注销账号）；</view>
+      <view class="li">· 注销前请自行保存需要保留的信息，注销后不可恢复。</view>
+
+      <view class="h2">四、联系我们</view>
+      <view class="p">小程序内「设置 → 意见反馈」，或发送邮件至 <text class="agreement-mail" user-select>support@hyfastservice.com</text>。</view>
+    </block>
   </view>
 </view>

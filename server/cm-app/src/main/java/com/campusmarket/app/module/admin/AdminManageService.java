@@ -132,6 +132,22 @@ public class AdminManageService {
                 ip, ua);
     }
 
+    public void resetPassword(AdminContext operator, Integer id, String newPassword, String ip, String ua) {
+        if (!operator.isAllScope()) {
+            throw new BizException(ErrorCode.ADMIN_FORBIDDEN, "仅全平台管理员可管理账号");
+        }
+        AdminWithRole target = adminMapper.selectById(id);
+        if (target == null) {
+            throw new BizException(ErrorCode.NOT_FOUND);
+        }
+        if (newPassword == null || newPassword.length() < 8) {
+            throw BizException.paramInvalid("新密码至少 8 位");
+        }
+        adminMapper.updatePassword(id, encoder.encode(newPassword));
+        adminService.log(operator, "RESET_ADMIN_PASSWORD", "ADMIN", (long) id, null,
+                Map.of("username", target.getUsername()), ip, ua);
+    }
+
     // ---------------------------------------------------------------- AD40/AD41 角色
 
     public List<AdminVO.RoleItem> roles() {

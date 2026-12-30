@@ -67,6 +67,20 @@ public class AdminController {
         return Result.ok(new AdminVO.MeResult(info, adminService.menus(info.roleCode())));
     }
 
+    public record ChangePasswordBody(@NotBlank String oldPassword, @NotBlank String newPassword) {
+    }
+
+    @AdminOnly
+    @Operation(summary = "修改当前管理员密码", description = "修改成功后立即吊销当前 token")
+    @PostMapping("/me/password")
+    public Result<Void> changeMyPassword(@CurrentUser AuthPrincipal principal,
+                                         @jakarta.validation.Valid @RequestBody ChangePasswordBody body,
+                                         HttpServletRequest request) {
+        adminService.changeMyPassword(principal, body.oldPassword(), body.newPassword(),
+                clientIp(request), request.getHeader("User-Agent"));
+        return Result.ok();
+    }
+
     // ---------------------------------------------------------------- AD36 操作日志
 
     @AdminOnly
@@ -127,6 +141,22 @@ public class AdminController {
         return Result.ok();
     }
 
+    public record ResetPasswordBody(@NotBlank String newPassword) {
+    }
+
+    @AdminOnly
+    @RequirePerm("admin:*")
+    @Operation(summary = "重置管理员密码", description = "仅全平台范围的管理员可操作")
+    @PostMapping("/admins/{id}/reset-password")
+    public Result<Void> resetPassword(@AdminContextResolver AdminContext admin,
+                                      @PathVariable Integer id,
+                                      @jakarta.validation.Valid @RequestBody ResetPasswordBody body,
+                                      HttpServletRequest request) {
+        adminManageService.resetPassword(admin, id, body.newPassword(),
+                clientIp(request), request.getHeader("User-Agent"));
+        return Result.ok();
+    }
+
     // ---------------------------------------------------------------- AD40/AD41 角色
 
     @AdminOnly
@@ -153,6 +183,10 @@ public class AdminController {
     }
 
     private static String clientIp(HttpServletRequest request) {
+        String realIp = request.getHeader("X-Real-IP");
+        if (realIp != null && !realIp.isBlank()) {
+            return realIp.trim();
+        }
         String xff = request.getHeader("X-Forwarded-For");
         if (xff != null && !xff.isBlank()) {
             int comma = xff.indexOf(',');

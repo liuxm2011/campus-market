@@ -171,8 +171,9 @@ Page({
     }
   },
 
-  goAgreement() {
-    wx.navigateTo({ url: '/pages/agreement/index' })
+  goAgreement(e) {
+    const tab = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.tab) || 'agreement'
+    wx.navigateTo({ url: `/pages/agreement/index?tab=${tab}` })
   },
 
   onPick(e) {
