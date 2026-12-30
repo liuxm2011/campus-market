@@ -5,24 +5,26 @@ Page({
   data: {
     me: {},
     overview: {},
+    unread: 0,
     demoMode: false,
     loading: true,
+    loadError: false,
     isLogged: false
   },
 
   onShow() {
     // 同步自定义 tabBar 选中态（原生 tabBar 换 custom 后必须每页同步）
     if (typeof this.getTabBar === 'function' && this.getTabBar()) {
-      this.getTabBar().setData({ selected: 4 })
+      this.getTabBar().setData({ selected: 3 })
       // S7：未读数统一同步
-      this.getTabBar().syncUnread()
+      Promise.resolve(this.getTabBar().syncUnread()).then(unread => this.setData({ unread: unread || 0 }))
     }
     // 清掉登录前暂存的动作（'profile' 本页无后续动作，消费掉防止被发布页误取）
     consumeAfterLogin()
     this.setData({ demoMode: app.globalData.demoMode === true })
     // v1.3：真登录 = 主动完成过微信登录（孤儿 token 不算），才拉用户数据
     if (!app.globalData.token) {
-      this.setData({ isLogged: false, loading: false })
+      this.setData({ isLogged: false, loading: false, loadError: false, unread: 0 })
       return
     }
     if (isExplicitLogged()) {
@@ -65,6 +67,7 @@ Page({
   },
 
   load() {
+    this.setData({ loadError: false })
     Promise.all([
       api.get('/user/me'),
       api.get('/user/overview')
@@ -78,12 +81,18 @@ Page({
       this.setData({
         me,
         overview: o,
-        loading: false
+        loading: false,
+        loadError: false
       })
       if (overview.wantedCount == null) this.loadWantedCount()
     }).catch(() => {
-      this.setData({ loading: false })
+      this.setData({ loading: false, loadError: true })
     })
+  },
+
+  onRetry() {
+    this.setData({ loading: true, loadError: false })
+    this.load()
   },
 
   /** 我的求购进行中条数（WantedController GET /wanted/mine，status=ACTIVE）。
@@ -113,6 +122,6 @@ Page({
     wx.navigateTo({ url: '/pages/settings/index' })
   },
   goNotices() {
-    wx.switchTab({ url: '/pages/messages/index' })
+    wx.navigateTo({ url: '/pages/messages/index' })
   }
 })

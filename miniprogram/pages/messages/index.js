@@ -20,7 +20,12 @@ function resolveNoticePath(targetPath) {
 
 function formatNotice(notice) {
   const typeText = TYPE_NAMES[notice.type] || TYPES[Number(notice.type)]?.name || '通知'
-  return { ...notice, typeText, timeText: fmt.timeHuman(notice.createdAt) }
+  return {
+    ...notice,
+    typeText,
+    timeText: fmt.timeHuman(notice.createdAt),
+    resolvedUrl: resolveNoticePath(notice.targetPath)
+  }
 }
 
 Page({
@@ -30,7 +35,7 @@ Page({
     list: [],
     cursor: '',
     hasMore: false,
-    unread: { total: 0 },
+    unreadCount: 0,
     loading: true,
     loadingMore: false,
     markingAll: false,
@@ -39,11 +44,6 @@ Page({
   },
 
   onShow() {
-    const tabBar = this.getTabBar && this.getTabBar()
-    if (tabBar) {
-      tabBar.setData({ selected: 3 })
-      tabBar.syncUnread()
-    }
     if (!app.globalData.token) {
       this.noticeRequest = null
       this.setData({
@@ -51,7 +51,7 @@ Page({
         loadingMore: false,
         guest: true,
         list: [],
-        unread: { total: 0 },
+        unreadCount: 0,
         hasMore: false
       })
       return
@@ -69,10 +69,12 @@ Page({
     if (!app.globalData.token) return
     api.get('/messages/unread-count').then(unread => {
       if (!app.globalData.token) return
-      this.setData({ unread })
-      const tabBar = this.getTabBar && this.getTabBar()
-      if (tabBar) tabBar.setData({ unread: unread.total || 0 })
-    }).catch(() => {})
+      const unreadCount = unread && typeof unread.total === 'number' ? unread.total : 0
+      this.setData({ unreadCount })
+    }).catch(() => {
+      if (!app.globalData.token) return
+      this.setData({ unreadCount: this.data.list.filter(item => !item.isRead).length })
+    })
   },
 
   async refresh() {
@@ -103,16 +105,24 @@ Page({
   },
 
   async onItem(e) {
-    const { id, targetpath } = e.currentTarget.dataset
-    try {
-      await api.post(`/messages/${id}/read`)
-      this.setData({ list: this.data.list.map(item => String(item.id) === String(id) ? { ...item, isRead: true } : item) })
-      this.loadUnread()
-      const url = resolveNoticePath(targetpath)
-      if (url) wx.navigateTo({ url, fail: () => this.refresh() })
-    } catch (err) {
-      wx.showToast({ title: err.message || '操作失败', icon: 'none' })
+    const { id } = e.currentTarget.dataset
+    const target = this.data.list.find(item => String(item.id) === String(id))
+    if (!target) return
+    const url = target.resolvedUrl
+    if (!target.isRead) {
+      try {
+        await api.post(`/messages/${id}/read`)
+        this.setData({
+          list: this.data.list.map(item => String(item.id) === String(id) ? { ...item, isRead: true } : item),
+          unreadCount: Math.max(0, this.data.unreadCount - 1)
+        })
+        this.loadUnread()
+      } catch (err) {
+        wx.showToast({ title: err.message || '操作失败', icon: 'none' })
+        return
+      }
     }
+    if (url) wx.navigateTo({ url, fail: () => this.refresh() })
   },
 
   async onReadAll() {

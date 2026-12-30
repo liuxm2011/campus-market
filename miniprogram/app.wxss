@@ -3,20 +3,20 @@
 
 /* 小短弓 · 校园公告栏 */
 page {
-  --primary: #3636D8;
-  --primary-deep: #292994;
-  --primary-bright: #5151E8;
-  --soft: #EEEDFF;
-  --soft-2: #F4F3FF;
-  --bg: #F9F7EE;
-  --card: #FFFDF6;
-  --mask: rgba(34, 35, 74, .44);
-  --ink: #22234A;
-  --sub: #514F67;
-  --hint: #5E5C72;
-  --line: #DEDACB;
-  --line-strong: #D1CAB7;
-  --brand-paper-yellow: #FCE889;
+  --primary: #A74327;
+  --primary-deep: #84341E;
+  --primary-bright: #C56841;
+  --soft: #F6E3CF;
+  --soft-2: #FCF0E1;
+  --bg: #FFF7E9;
+  --card: #FFFDF8;
+  --mask: rgba(60, 39, 29, .44);
+  --ink: #3C271D;
+  --sub: #5E4437;
+  --hint: #725A49;
+  --line: #E7D1B8;
+  --line-strong: #D9B998;
+  --brand-paper-yellow: #F8D889;
 
   /* 语义色 */
   --danger: #C32C2C;
@@ -463,8 +463,8 @@ view, scroll-view, swiper, button, input, textarea, picker { box-sizing: border-
    ============================================================ */
 .avatar {
   width: 88rpx; height: 88rpx; border-radius: 50%;
-  background: linear-gradient(145deg, #F4F3FF, #EEEDFF);
-  color: #A8441F;
+  background: linear-gradient(145deg, var(--soft-2), var(--soft));
+  color: var(--primary-deep);
   display: flex; align-items: center; justify-content: center;
   font-size: 30rpx; font-weight: 500;
   overflow: hidden;

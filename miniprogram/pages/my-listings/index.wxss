@@ -19,7 +19,8 @@
   background: var(--card);
 }
 .skill-post { background: var(--campfire-sage); border-left-color: #91A066; }
-.wanted-category { margin-bottom: 4rpx; color: var(--sub); font-size: 23rpx; }
+.wanted-post-head { display: flex; align-items: center; justify-content: space-between; gap: 12rpx; margin-bottom: 6rpx; }
+.wanted-category { color: var(--sub); font-size: 23rpx; }
 .wanted-copy { margin-top: 6rpx; color: var(--hint); font-size: 25rpx; line-height: 1.5; }
 .wanted-post-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 12rpx; margin-top: 12rpx; }
 .wanted-budget { color: var(--primary-deep); font-size: 25rpx; font-weight: 680; }

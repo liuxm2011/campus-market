@@ -89,3 +89,32 @@
 .profile-settings { margin-top: 22rpx; }
 .profile-login-area { margin: 24rpx 0; }
 .profile-page .profile-login-area .account-button { width: 100%; }
+
+.profile-unread-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36rpx;
+  height: 36rpx;
+  padding: 0 10rpx;
+  border-radius: 999rpx;
+  background: var(--primary);
+  color: #fff;
+  font-size: 21rpx;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.profile-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-top: 20rpx;
+  padding: 12rpx 24rpx;
+}
+
+.profile-page .profile-retry {
+  min-height: 72rpx;
+  font-size: 26rpx;
+}

@@ -1,4 +1,4 @@
-const { api, requireLogin } = require('../../utils/request')
+const { api, requireLogin, isLoggedIn } = require('../../utils/request')
 const config = require('../../utils/config')
 const app = getApp()
 
@@ -7,23 +7,34 @@ Page({
     settings: null,       // Settings{enabled, quietStart, quietEnd, dailyLimit}——null 才是未加载
     keywords: [],
     categories: [],
+    limits: {},
     allCategories: [],
     catPickerIndex: -1,
     newKeyword: '',
     saving: false,
+    guest: false,
     loading: true,
     error: false,
     categoryError: false,
     wxTemplateReady: false
   },
 
-  async onShow() {
-    // v1.3：提醒设置整页是登录态数据，未真登录直接引导（登录成功回本页自动加载）
-    if (!(await requireLogin('alert-settings'))) return
+  onShow() {
+    if (!isLoggedIn()) {
+      this.setData({ guest: true, loading: false, error: false })
+      return
+    }
     const template = config.SUBSCRIBE_TMPL_PRICE_DROP
-    this.setData({ wxTemplateReady: !app.globalData.demoMode && !!template && template !== 'REPLACE_WITH_REAL_TEMPLATE_ID' })
+    this.setData({
+      guest: false,
+      wxTemplateReady: !app.globalData.demoMode && !!template && template !== 'REPLACE_WITH_REAL_TEMPLATE_ID'
+    })
     this.load()
     this.loadCategories()
+  },
+
+  onLoginTap() {
+    requireLogin(null)
   },
 
   load() {
@@ -91,13 +102,17 @@ Page({
 
   async onAddKeyword() {
     const kw = this.data.newKeyword.trim()
-    if (!kw) return
+    if (!kw) {
+      wx.showToast({ title: '请输入关键词', icon: 'none' })
+      return
+    }
     if (kw.length < 2 || kw.length > 20) {
       wx.showToast({ title: '关键词 2-20 字', icon: 'none' }); return
     }
     try {
       await api.post('/subscriptions', { type: 'KEYWORD', keyword: kw })
       this.setData({ newKeyword: '' })
+      wx.showToast({ title: '已添加关键词', icon: 'success' })
       this.load()
     } catch (e) {
       wx.showToast({ title: e.message || '添加失败', icon: 'none' })
@@ -126,14 +141,23 @@ Page({
     }
   },
 
-  async onRemove(e) {
-    const { id } = e.currentTarget.dataset
-    try {
-      await api.del(`/subscriptions/${id}`)
-      wx.showToast({ title: '已删除，提醒同步关闭', icon: 'none' })
-      this.load()
-    } catch (err) {
-      wx.showToast({ title: err.message || '删除失败', icon: 'none' })
-    }
+  onRemove(e) {
+    const { id, label } = e.currentTarget.dataset
+    wx.showModal({
+      title: '移除提醒',
+      content: label ? `确定移除「${label}」提醒吗？` : '确定移除这条提醒吗？',
+      confirmText: '移除',
+      confirmColor: '#A74327',
+      success: async res => {
+        if (!res.confirm) return
+        try {
+          await api.del(`/subscriptions/${id}`)
+          wx.showToast({ title: '已删除，提醒同步关闭', icon: 'none' })
+          this.load()
+        } catch (err) {
+          wx.showToast({ title: err.message || '删除失败', icon: 'none' })
+        }
+      }
+    })
   }
 })

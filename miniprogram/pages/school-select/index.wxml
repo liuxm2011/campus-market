@@ -1,14 +1,14 @@
-<view class="page sch-page">
+<view class="page sch-page campfire">
   <!-- 页头引导（P01 #1） -->
   <view class="wrap-h">
-    <image class="school-mark" src="/assets/xiaoduangong/logo.png" mode="aspectFit" />
+    <image class="school-mark" src="/assets/campfire/badge.webp" mode="aspectFit" />
     <view class="h1">先选你的学校</view>
     <view class="wrap-h-p">逛逛同学发布的物品、服务和求购。之后也可以切换学校。</view>
   </view>
 
   <!-- 搜索：设计稿 .searchpill 口径（44px / 14px 圆角 / --soft-2 底 / 18px 图标 / 14px 占位） -->
   <view class="searchpill">
-    <image class="sp-icon" src="/assets/xiaoduangong/search.png" mode="aspectFit" />
+    <view class="mk-icon icon-search sp-icon"></view>
     <input
       class="sp-input"
       placeholder="搜索学校名称"
@@ -18,6 +18,7 @@
       bindinput="onSearchInput"
       confirm-type="search"
     />
+    <view wx:if="{{kw}}" class="sp-clear" bindtap="onClearSearch" aria-role="button" aria-label="清空搜索">×</view>
   </view>
 
   <!-- 热门推荐卡（设计稿 .near 的位置；数据来自接口 hot，不写「定位推测」、不编地址） -->
@@ -64,7 +65,10 @@
         >
           <view class="ini">{{s.ini}}</view>
           <view class="txt">
-            <view class="sch-name">{{s.name}}</view>
+            <view class="sch-name-row">
+              <view class="sch-name">{{s.name}}</view>
+              <text wx:if="{{currentSchoolId && s.id == currentSchoolId}}" class="sch-cur">当前</text>
+            </view>
             <!-- 设计稿这里是「在售 N 件 · N 位同学」，接口列表不返回这两个计数 → 只显示城市 -->
             <view class="sch-sub" wx:if="{{s.city}}">{{s.city}}</view>
           </view>

@@ -1,4 +1,4 @@
-<view class="page wanted-detail-page">
+<view class="page wanted-detail-page campfire">
   <view wx:if="{{loading}}" class="skeleton detail-skeleton"></view>
 
   <view wx:elif="{{error}}" class="empty">
@@ -7,8 +7,12 @@
   </view>
 
   <block wx:elif="{{w}}">
-    <view class="demand-head">
-      <view class="demand-kind">{{w.isSkill ? '找技能' : '找物品'}}<text wx:if="{{w.categoryName}}"> · {{w.categoryName}}</text></view>
+    <view class="demand-head {{w.isSkill ? 'demand-head-skill' : ''}}">
+      <view class="demand-kind">
+        <image class="demand-sticker" src="{{w.isSkill ? '/assets/campfire/find-skill.webp' : '/assets/campfire/find-item-sticker.webp'}}" mode="aspectFit" aria-hidden="true" />
+        <text>{{w.isSkill ? '找技能' : '找物品'}}</text>
+        <text wx:if="{{w.categoryName}}"> · {{w.categoryName}}</text>
+      </view>
       <view class="demand-title">{{w.title}}</view>
       <view wx:if="{{w.budgetText}}" class="demand-budget">{{w.budgetText}}</view>
       <view class="demand-meta">

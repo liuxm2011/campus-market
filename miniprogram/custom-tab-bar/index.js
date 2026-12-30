@@ -18,8 +18,6 @@ Component({
       { path: '/pages/home/index', text: '逛校园', image: '/assets/campfire/tab-campus.webp' },
       { path: '/pages/wanted/index', text: '找同学', image: '/assets/campfire/tab-classmates.webp' },
       { path: '/pages/publish/index', text: '发布', image: '/assets/campfire/tab-publish.webp', art: 'ti-publish' },
-      // 兼容现有 wx.switchTab 和历史入口，通知从首页铃铛进入。
-      { path: '/pages/messages/index', hidden: true },
       { path: '/pages/profile/index', text: '我的', image: '/assets/campfire/badge.webp', art: 'ti-avatar' }
     ]
   },

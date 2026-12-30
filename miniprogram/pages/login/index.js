@@ -75,11 +75,19 @@ Page({
     }
   },
 
+  onNeedAgree() {
+    wx.showToast({ title: '请先勾选同意用户协议与隐私政策', icon: 'none' })
+  },
+
   /**
    * 第二步：微信手机号授权（button open-type=getPhoneNumber）。
    * code 传给后端 POST /user/phone，后端调微信接口解密并落库（一号一手机，唯一键防重）。
    */
   async onPhone(e) {
+    if (!this.data.demoMode && !this.data.agreed) {
+      wx.showToast({ title: '请先勾选同意用户协议与隐私政策', icon: 'none' })
+      return
+    }
     // 用户点「拒绝」：detail 无 code
     if (!e.detail || !e.detail.code) {
       wx.showToast({ title: '需要手机号授权才能发布或联系同学', icon: 'none' })

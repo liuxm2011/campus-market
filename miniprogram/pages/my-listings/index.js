@@ -15,6 +15,20 @@ const ST_CLS = {
   DELETED: 'tag-mute'
 }
 
+const WANTED_ST_TEXT = {
+  ACTIVE: '进行中',
+  RESOLVED: '已解决',
+  CLOSED: '已关闭',
+  EXPIRED: '已过期'
+}
+
+const WANTED_ST_CLS = {
+  ACTIVE: 'tag-ok',
+  RESOLVED: 'tag-info',
+  CLOSED: 'tag-mute',
+  EXPIRED: 'tag-mute'
+}
+
 const FILTERS = [
   { key: '', label: '全部' },
   { key: 'ON_SALE', label: '在售' },
@@ -80,6 +94,8 @@ Page({
       const list = (data.list || []).map(item => ({
         ...item,
         isSkill: isSkillCategory(item.categoryName),
+        statusText: item.statusText || WANTED_ST_TEXT[item.status] || '',
+        statusCls: WANTED_ST_CLS[item.status] || 'tag-mute',
         budgetText: item.budgetMin !== null && item.budgetMin !== undefined && item.budgetMin !== item.budgetMax
           ? `¥${fmt.money(item.budgetMin)}–¥${fmt.money(item.budgetMax)}`
           : `¥${fmt.money(item.budgetMax)}`,
@@ -134,6 +150,12 @@ Page({
   onWantedDetail(e) {
     const { id } = e.currentTarget.dataset
     wx.navigateTo({ url: `${route.ROUTES.wanted}?id=${encodeURIComponent(id)}` })
+  },
+
+  onProductDetail(e) {
+    const { id } = e.currentTarget.dataset
+    if (!id) return
+    wx.navigateTo({ url: `${route.ROUTES.product}?id=${encodeURIComponent(id)}` })
   },
 
   async onToggleShelf(e) {

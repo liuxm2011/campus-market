@@ -133,7 +133,7 @@
       <view wx:if="{{loadingMore}}" class="loading-wrap">
         <view class="spinner"></view>
       </view>
-      <view wx:if="{{!hasMore && products.length}}" class="list-end">已经到底啦 · 换个分类看看</view>
+      <view wx:if="{{!hasMore && products.length}}" class="list-end tap" bindtap="goAllCategory">已经到底啦 · 换个分类看看</view>
     </block>
   </view>
 </view>

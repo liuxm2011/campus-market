@@ -19,18 +19,18 @@
     "pages/login/index"
   ],
   "window": {
-    "navigationBarBackgroundColor": "#F9F7EE",
+    "navigationBarBackgroundColor": "#FFF7E9",
     "navigationBarTextStyle": "black",
     "navigationBarTitleText": "小短弓",
-    "backgroundColor": "#F9F7EE",
+    "backgroundColor": "#FFF7E9",
     "backgroundTextStyle": "light",
-    "backgroundColorTop": "#F9F7EE",
-    "backgroundColorBottom": "#F9F7EE"
+    "backgroundColorTop": "#FFF7E9",
+    "backgroundColorBottom": "#FFF7E9"
   },
   "tabBar": {
-    "color": "#5E5C72",
-    "selectedColor": "#3636D8",
-    "backgroundColor": "#FFFDF6",
+    "color": "#5E4437",
+    "selectedColor": "#A74327",
+    "backgroundColor": "#FFFDF8",
     "borderStyle": "white",
     "list": [
       {
@@ -50,12 +50,6 @@
         "text": "发布",
         "iconPath": "assets/tab-publish.png",
         "selectedIconPath": "assets/tab-publish-on.png"
-      },
-      {
-        "pagePath": "pages/messages/index",
-        "text": "通知",
-        "iconPath": "assets/tab-msg.png",
-        "selectedIconPath": "assets/tab-msg-on.png"
       },
       {
         "pagePath": "pages/profile/index",

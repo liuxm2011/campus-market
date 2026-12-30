@@ -30,7 +30,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 2rpx dashed #A8A6E8;
+  border: 2rpx dashed var(--line-strong);
   border-radius: 14rpx;
   color: var(--primary);
   font-weight: 680;

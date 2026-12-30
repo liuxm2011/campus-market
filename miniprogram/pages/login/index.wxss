@@ -4,8 +4,8 @@
 .login-brand {
   padding: 30rpx 24rpx;
   border-radius: 22rpx;
-  background: var(--brand-paper-yellow);
-  color: var(--primary);
+  background: var(--campfire-honey);
+  color: var(--ink);
   text-align: center;
 }
 
@@ -36,6 +36,6 @@
 .login-agreement { margin: 20rpx 4rpx 0; text-align: center; color: var(--hint); font-size: 23rpx; }
 .login-legal-link { color: var(--primary); font-weight: 600; }
 .agree-wrap { display: inline-flex; }
-.agree-label { display: flex; align-items: center; gap: 6rpx; }
-.agree-box { transform: scale(.75); margin: 0 -6rpx 0 -4rpx; }
+.agree-label { display: flex; align-items: center; gap: 6rpx; padding: 12rpx 8rpx; }
+.agree-box { transform: scale(.88); margin: 0 -2rpx 0 0; }
 .agree-text { display: inline; line-height: 1.6; }

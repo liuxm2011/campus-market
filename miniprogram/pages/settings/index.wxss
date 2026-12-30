@@ -19,7 +19,7 @@
 .settings-row-icon .mk-icon { width: 29rpx; height: 29rpx; }
 .settings-hint { margin: 12rpx 4rpx 0; }
 .settings-nickname, .settings-school { max-width: 44%; overflow-wrap: anywhere; text-align: right; }
-.settings-account-actions { margin-top: 30rpx; display: flex; gap: 14rpx; }
-.settings-page .settings-account-actions .account-button { display: flex; flex: 1; align-items: center; justify-content: center; padding: 8rpx; }
+.settings-account-actions { margin-top: 32rpx; display: flex; flex-direction: column; }
+.settings-page .settings-account-actions .account-button { display: flex; width: 100%; align-items: center; justify-content: center; padding: 12rpx; }
 .settings-page .settings-account-actions .logout { background: var(--soft); }
-.settings-page .settings-account-actions .delete { color: var(--danger); border: 2rpx solid var(--line-strong); }
+.settings-page .settings-account-actions .delete { margin-top: 28rpx; color: var(--danger); background: var(--card); border: 2rpx solid var(--line-strong); }

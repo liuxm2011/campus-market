@@ -23,23 +23,26 @@ Page({
     agreed: false,       // 协议是否已同意（合规项：未同意不许选校）
     showAll: false,
     canMore: false,
-    nearSchool: null     // 热门推荐卡（复用 hot[0]，不写「定位推测」）
+    nearSchool: null,    // 热门推荐卡（复用 hot[0]，不写「定位推测」）
+    currentSchoolId: null
   },
 
   onLoad(options = {}) {
     this._groupLimit = {}   // letter → 已展开的渲染上限
+    const cached = app.globalData.school
+    const currentSchoolId = cached && cached.id ? Number(cached.id) : null
+    const smoothSwitch = options.from === 'profile' && !!currentSchoolId
     this.setData({
       from: options.from || '',
       kw: options.kw || '',
-      isGuest: !app.globalData.token
-      // D2 合规（个保法）：协议不默认勾选、不回显历史勾选——每次进入都由用户手动勾。
-      // AGREE_KEY 仅作为「已同意过」的提示依据，不再是勾选态来源
+      isGuest: !app.globalData.token,
+      currentSchoolId,
+      agreed: smoothSwitch
     })
     // 已有**完整**缓存的学校且不是主动来切校的（from=profile/发布兜底等场景需停留在本页）：
     // 直接回首页，不再强迫重选（学校本身有 mk_school 本地缓存，启动即恢复）
     // ⚠️ 判定必须 id + name 双有效：半截缓存（{id, name: undefined}）视为未选校，
     // 留在本页让用户重选，否则首页永远显示占位「选择学校」谁都修不好
-    const cached = app.globalData.school
     if (cached && cached.id && cached.name && !options.from) {
       wx.switchTab({ url: '/pages/home/index' })
       return
@@ -150,6 +153,12 @@ Page({
     this.setData({ kw })
     clearTimeout(this._t)
     this._t = setTimeout(() => this.load(kw), 300)
+  },
+
+  onClearSearch() {
+    clearTimeout(this._t)
+    this.setData({ kw: '' })
+    this.load('')
   },
 
   onUnload() {

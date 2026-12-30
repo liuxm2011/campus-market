@@ -62,6 +62,7 @@ Page({
       // 未选校必须**先清场**：注销账号 / 清校后回到首页时，data 里可能还留着上一所学校
       // 的商品列表与在售数；一旦 navigateTo 失败或用户瞬间按返回，就会露出
       // 「选择学校 + 别校商品 + 错校在售数」的混合态
+      this._loadedPages = 0
       this.setData({
         schoolName: '',
         wantedNewCount: 0,
@@ -77,11 +78,14 @@ Page({
       this.gotoSchoolSelect()
       return
     }
-    if (this.data.schoolName !== school.name) {
+    const schoolChanged = this.data.schoolName !== school.name
+    if (schoolChanged) {
       this.setData({ schoolName: school.name, wantedPreview: null, wantedNewCount: 0 })
     }
-    // 已有内容走静默刷新（不闪骨架）；首次进入才显示骨架
-    this.refresh(this.data.products.length > 0)
+    if (schoolChanged || !(this._loadedPages > 1 && this.data.products.length > 0)) {
+      // 已有内容走静默刷新（不闪骨架）；首次进入才显示骨架
+      this.refresh(this.data.products.length > 0)
+    }
     this.loadOnSaleCount(school)
   },
 
@@ -160,6 +164,7 @@ Page({
   },
 
   refresh(silent) {
+    this._loadedPages = 1
     // silent=后台静默刷新：不重置 loading（已有内容不被骨架屏顶掉，快速切 tab 不闪）
     if (!silent) this.setData({ loading: true, error: false })
     this.loadWantedPreview()
@@ -224,6 +229,7 @@ Page({
 
   onPickSort(e) {
     const idx = Number(e.currentTarget.dataset.index)
+    this._loadedPages = 1
     this.setData({
       sortIndex: idx,
       sortText: SORTS[idx].text,
@@ -256,6 +262,7 @@ Page({
       cursor: this.data.cursor
     }).then(data => {
       const more = (data.list || []).map(this.decorate)
+      this._loadedPages = (this._loadedPages || 1) + 1
       this.setData({
         products: this.data.products.concat(more),
         cursor: data.nextCursor || '',
@@ -273,7 +280,7 @@ Page({
     wx.navigateTo({ url: '/pages/search/index' })
   },
   goAllCategory() {
-    wx.navigateTo({ url: '/pages/category/index' })
+    wx.navigateTo({ url: '/pages/search/index?browse=1' })
   },
   goWanted() {
     wx.switchTab({ url: '/pages/wanted/index' })
@@ -284,7 +291,7 @@ Page({
     else this.goWanted()
   },
   goMessages() {
-    wx.switchTab({ url: '/pages/messages/index' })
+    wx.navigateTo({ url: '/pages/messages/index' })
   },
   goPublish() {
     wx.switchTab({ url: '/pages/publish/index' })

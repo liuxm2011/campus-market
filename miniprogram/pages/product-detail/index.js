@@ -57,7 +57,7 @@ Page({
   },
 
   onShow() {
-    this.load()
+    this.load({ silent: !!this.data.p })
     const action = consumeAfterLogin()
     if (action && isLoggedIn()) this.resumeAfterLogin(action)
     if (this.data.msgFocusId) {
@@ -78,8 +78,11 @@ Page({
     else if (action === 'message') this.onOpenMessages()
   },
 
-  load() {
-    this.setData({ loading: true, error: false })
+  load(opts) {
+    const silent = !!(opts && opts.silent)
+    if (!silent) {
+      this.setData({ loading: true, error: false })
+    }
     return api.get(`/products/${this.data.id}`).then(p => {
       const items = p.images || []
       const images = items.map(i => imgUrl((i && i.url) || i))
@@ -87,30 +90,59 @@ Page({
       let galleryH = 0
       if (first.width > 0 && first.height > 0) {
         const ratio = first.height / first.width
-        galleryH = Math.round(Math.min(Math.max(750 * ratio, 480), 853))
+        galleryH = Math.round(Math.min(Math.max(678 * ratio, 480), 853))
       }
       const now = Date.now()
       const isNew = p.publishedAt && (now - new Date(String(p.publishedAt).replace(' ', 'T')).getTime() < 24 * 3600 * 1000)
+      const seller = p.seller || null
+      const sellerAvatar = seller && seller.avatar ? imgUrl(seller.avatar) : ''
+      const sellerMetaText = seller
+        ? [seller.schoolName || p.schoolName, seller.campus, seller.college, seller.building]
+          .filter((v, idx, arr) => v && arr.indexOf(v) === idx)
+          .join(' · ')
+        : ''
+      const nextCurrent = silent
+        ? (this.data.current < images.length ? this.data.current : 0)
+        : 0
       this.setData({
         galleryH,
-        current: 0,
+        current: nextCurrent,
         isNew,
+        sellerMetaText,
         p: {
           ...p,
           images,
+          sellerAvatar,
           priceText: fmt.money2(p.price),
           origPriceText: p.origPrice ? fmt.money2(p.origPrice) : '',
           publishedText: fmt.timeHuman(p.publishedAt),
           isFavorite: !!p.isFavorite,
           isOwner: !!p.isOwner
         },
-        loading: false
+        loading: false,
+        error: false
       })
       this.loadSimilar(p.categoryId)
+      if (isLoggedIn()) {
+        this.loadUnreadCount()
+      }
     }).catch(e => {
-      this.setData({ loading: false, error: true })
-      wx.showToast({ title: e.message || '加载失败', icon: 'none' })
+      if (!silent || !this.data.p) {
+        this.setData({ loading: false, error: true })
+        wx.showToast({ title: e.message || '加载失败', icon: 'none' })
+      }
     })
+  },
+
+  loadUnreadCount() {
+    api.get(`/products/${this.data.id}/messages/sessions`)
+      .then(d => {
+        const sessions = d.list || []
+        this.setData({
+          msgUnread: sessions.reduce((a, s) => a + (s.unread || 0), 0)
+        })
+      })
+      .catch(() => {})
   },
 
   /** 相似物品：同分类取一批，去掉自己（加载态给骨架，失败静默隐藏区块） */
@@ -460,33 +492,9 @@ Page({
     }
   },
 
-  async onReplyMsg(e) {
-    const msgId = e.currentTarget.dataset.id
-    const item = this.data.msgList.find(x => String(x.id) === String(msgId))
-    if (!item || item.isMine) return
-    wx.showModal({
-      title: '回复留言',
-      editable: true,
-      placeholderText: '输入回复内容',
-      success: async res => {
-        if (!res.confirm) return
-        const content = (res.content || '').trim()
-        if (!content) {
-          wx.showToast({ title: '请输入回复内容', icon: 'none' })
-          return
-        }
-        try {
-          await api.post(`/messages/${msgId}/reply`, { content })
-          this.loadMessages()
-          wx.showToast({ title: '已回复', icon: 'none' })
-        } catch (err) {
-          wx.showToast({ title: err.message || '回复失败', icon: 'none' })
-        }
-      }
-    })
+  goHome() {
+    wx.switchTab({ url: '/pages/home/index' })
   },
-
-  /* ---------------- 举报 / 分类 ---------------- */
 
   onReport() {
     if (app.globalData.demoMode) {
@@ -501,12 +509,8 @@ Page({
   },
 
   goCategory() {
-    const p = this.data.p
-    if (p && p.categoryId) {
-      wx.navigateTo({ url: `/pages/category/index?categoryId=${p.categoryId}` })
-    } else {
-      wx.navigateTo({ url: '/pages/category/index' })
-    }
+    const categoryId = (this.data.p && this.data.p.categoryId) || ''
+    wx.navigateTo({ url: `/pages/search/index?browse=1&categoryId=${encodeURIComponent(categoryId)}` })
   },
 
   /* ---------------- 登录引导弹窗 ---------------- */

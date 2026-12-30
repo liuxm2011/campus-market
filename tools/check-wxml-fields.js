@@ -62,7 +62,7 @@ const PAGES = {
       'id', 'type', 'title', 'content', 'bizType', 'bizId', 'targetPath', 'isRead', 'createdAt',
       'timeText',
       // js decorate 注入（p15 视图装饰）：类型图标块与动作链接
-      'typeCls', 'typeIcon', 'actionText', 'typeText',
+      'typeCls', 'typeIcon', 'actionText', 'typeText', 'resolvedUrl',
       // 页面本地数组复用 item 变量名：types（顶部分类 seg）
       'id', 'name'
     ]

@@ -119,7 +119,7 @@ Page({
     if (app.globalData.demoMode) return
     wx.showModal({
       title: '清除缓存',
-      content: '将清除本地缓存的图片与临时数据，不影响账号与发布内容。',
+      content: '将清除本地搜索历史与临时偏好缓存（不会退出当前账号）',
       confirmText: '清除',
       success: res => {
         if (!res.confirm) return

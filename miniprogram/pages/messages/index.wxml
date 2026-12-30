@@ -1,4 +1,4 @@
-<view class="page has-tabbar account-page notices-page campfire">
+<view class="page account-page notices-page campfire">
   <view wx:if="{{guest}}" class="account-card account-empty">
     <view class="mk-icon icon-bell" aria-hidden="true"></view>
     <view class="account-heading">登录后查看通知</view>
@@ -8,8 +8,8 @@
 
   <block wx:else>
     <view class="notice-head">
-      <view class="account-heading">{{unread.total ? unread.total + ' 条未读' : '通知记录'}}</view>
-      <button wx:if="{{list.length}}" class="account-button account-link" bindtap="onReadAll" disabled="{{loading || markingAll}}">全部已读</button>
+      <view class="account-heading">{{unreadCount ? unreadCount + ' 条未读' : '通知记录'}}</view>
+      <button wx:if="{{unreadCount > 0}}" class="account-button account-link" bindtap="onReadAll" disabled="{{loading || markingAll}}">全部已读</button>
     </view>
 
     <view class="notice-filters">
@@ -34,7 +34,7 @@
     <block wx:else>
       <button wx:for="{{list}}" wx:key="id"
               class="account-card notice-card {{item.isRead ? '' : 'unread'}}"
-              data-id="{{item.id}}" data-targetpath="{{item.targetPath}}" bindtap="onItem">
+              data-id="{{item.id}}" bindtap="onItem">
         <view class="notice-meta">
           <text class="notice-kind">{{item.typeText}}</text>
           <text class="account-note">{{item.timeText}}</text>
@@ -42,9 +42,10 @@
         </view>
         <view class="notice-title">{{item.title}}</view>
         <view class="notice-copy">{{item.content}}</view>
-        <view wx:if="{{item.targetPath}}" class="notice-detail">查看详情 ›</view>
+        <view wx:if="{{item.resolvedUrl}}" class="notice-detail">查看详情 ›</view>
       </button>
-      <view wx:if="{{!hasMore}}" class="account-footer">已显示全部通知</view>
+      <view wx:if="{{loadingMore}}" class="loading-wrap"><view class="spinner"></view></view>
+      <view wx:elif="{{!hasMore}}" class="account-footer">已显示全部通知</view>
     </block>
   </block>
 </view>

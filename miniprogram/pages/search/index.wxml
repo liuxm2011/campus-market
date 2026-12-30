@@ -1,13 +1,11 @@
-<view class="page search-page">
-  <view class="search-heading">
-    <button class="search-back" aria-label="返回" bindtap="goBack"><view class="mk-icon icon-left"></view></button>
-    <text class="search-title">搜索物品或服务</text>
-  </view>
-
+<view class="page search-page campfire">
   <view class="search-controls">
     <view class="search-field">
-      <image src="/assets/xiaoduangong/search.png" class="search-icon" mode="aspectFit" />
+      <view class="mk-icon icon-search search-icon"></view>
       <input class="search-input" placeholder="搜本校物品或服务：书名、型号、关键词" aria-label="搜本校物品或服务" maxlength="50" value="{{kw}}" bindinput="onInput" bindconfirm="onConfirm" confirm-type="search" />
+      <view wx:if="{{kw}}" class="search-clear tap" bindtap="onClearKw" aria-role="button" aria-label="清空搜索词">
+        <view class="mk-icon icon-close search-clear-icon"></view>
+      </view>
     </view>
     <button class="search-submit" bindtap="onConfirm">搜索</button>
   </view>
@@ -34,18 +32,31 @@
   </block>
 
   <block wx:else>
+    <scroll-view wx:if="{{categories.length > 1}}" scroll-x class="cat-scroll" enhanced show-scrollbar="{{false}}">
+      <view class="cat-bar">
+        <view
+          wx:for="{{categories}}"
+          wx:key="id"
+          class="cat-pill {{categoryIndex === index ? 'on' : ''}}"
+          data-index="{{index}}"
+          bindtap="onTapCategoryPill"
+        >{{item.name}}</view>
+      </view>
+    </scroll-view>
+
     <view class="search-section-head result-head">
       <view>
         <text class="search-section-title">{{activeKw ? '搜索结果' : categories[categoryIndex].name}}</text>
         <text class="result-count" wx:if="{{total !== null}}">{{total}} 件</text>
       </view>
-      <button class="search-chip {{showFilters ? 'search-chip-active' : ''}}" bindtap="toggleFilters" aria-expanded="{{showFilters}}">筛选 {{showFilters ? '▴' : '▾'}}</button>
+      <button class="search-chip {{showFilters || activeFilterCount > 0 ? 'search-chip-active' : ''}}" bindtap="toggleFilters" aria-expanded="{{showFilters}}">筛选{{activeFilterCount > 0 ? ' (' + activeFilterCount + ')' : ''}} {{showFilters ? '▴' : '▾'}}</button>
     </view>
     <view class="filter-panel" wx:if="{{showFilters}}">
       <picker range="{{categories}}" range-key="name" value="{{categoryIndex}}" bindchange="selectCategory"><view class="filter-field">{{categories[categoryIndex].name}} ▾</view></picker>
       <picker range="{{sortOptions}}" range-key="name" value="{{sortIndex}}" bindchange="selectSort"><view class="filter-field">{{sortOptions[sortIndex].name}} ▾</view></picker>
       <picker range="{{conditionOptions}}" range-key="name" value="{{conditionIndex}}" bindchange="selectCondition"><view class="filter-field">{{conditionOptions[conditionIndex].name}} ▾</view></picker>
       <picker range="{{priceOptions}}" range-key="name" value="{{priceIndex}}" bindchange="selectPrice"><view class="filter-field">{{priceOptions[priceIndex].name}} ▾</view></picker>
+      <button wx:if="{{activeFilterCount > 0}}" class="filter-reset" bindtap="resetFilters">重置筛选</button>
     </view>
 
     <view wx:if="{{loading}}" class="result-grid">
@@ -72,19 +83,20 @@
     </view>
 
     <view wx:else class="search-empty">
-      <image class="empty-illustration" src="/assets/xiaoduangong/search-empty.png" mode="aspectFit" />
+      <image class="empty-illustration" src="/assets/campfire/empty-box.webp" mode="aspectFit" />
       <text class="search-section-title">暂时没找到</text>
       <text class="result-meta">{{activeKw ? '发个求购，让同学来找你' : '也可以换个筛选条件看看'}}</text>
       <text class="empty-slogan">拉满小短弓，亮出你的本事</text>
       <button class="search-submit" bindtap="goPublishWanted">发布需求</button>
     </view>
     <view wx:if="{{loadingMore}}" class="loading-wrap"><view class="spinner"></view></view>
+    <view wx:if="{{!loading && !loadingMore && !hasMore && products.length}}" class="list-end">已经到底啦</view>
   </block>
 
   <view wx:if="{{showLoginModal}}" class="mask" bindtap="closeLoginModal"></view>
   <view wx:if="{{showLoginModal}}" class="sheet login-modal">
     <view class="lm-grip"></view>
-    <view class="lm-emoji-wrap"><view class="mk-icon icon-search lm-ic"></view></view>
+    <image class="lm-art" src="/assets/campfire/badge.webp" mode="aspectFit" aria-hidden="true" />
     <view class="lm-title">登录后即可发布求购</view>
     <view class="lm-sub">发布后同学看到，会主动联系你</view>
     <view class="btn block lm-go" bindtap="goLoginFromModal">去登录</view>

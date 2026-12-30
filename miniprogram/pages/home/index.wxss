@@ -190,7 +190,7 @@
   right: 0;
   bottom: 0;
   left: 0;
-  z-index: 700;
+  z-index: 860;
 }
 
 .sort-anchor { position: relative; }
@@ -199,7 +199,7 @@
   position: absolute;
   top: 100%;
   right: 0;
-  z-index: 701;
+  z-index: 865;
   width: 270rpx;
   padding: 8rpx;
   border: 1px solid var(--line);

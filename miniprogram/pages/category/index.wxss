@@ -1,11 +1,11 @@
-.category-entry {
-  color: #22234a;
-  background: #f9f7ee;
+.category-page {
+  color: var(--ink);
+  background: var(--bg);
   text-align: center;
 }
 .category-loading {
   display: block;
   padding-top: 72rpx;
-  color: #5e5c72;
+  color: var(--sub);
   font-size: 26rpx;
 }

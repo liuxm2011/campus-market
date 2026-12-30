@@ -1,5 +1,11 @@
-<view class="page account-page alert-page">
-  <view wx:if="{{loading}}" class="alert-loading" aria-label="正在加载"><view class="skeleton"></view></view>
+<view class="page account-page alert-page campfire">
+  <view wx:if="{{guest}}" class="empty record-state">
+    <image class="record-guest-art" src="/assets/campfire/badge.webp" mode="aspectFit" aria-hidden="true" />
+    <view class="main">登录后管理提醒设置</view>
+    <view class="sub">登录并绑定手机号后可配置关键词、分类与降价提醒</view>
+    <button class="btn btn-sm empty-btn" bindtap="onLoginTap">去登录</button>
+  </view>
+  <view wx:elif="{{loading}}" class="alert-loading" aria-label="正在加载"><view class="skeleton"></view></view>
   <view wx:elif="{{error}}" class="account-card account-empty">
     <view class="account-heading">暂时没能加载设置</view>
     <button class="account-button account-primary" bindtap="load">重新加载</button>
@@ -12,7 +18,7 @@
           <view class="account-heading">订阅提醒</view>
           <view class="account-note">通过站内通知接收，微信推送受授权额度限制。</view>
         </view>
-        <switch class="alert-switch" checked="{{settings.enabled}}" color="#3636D8" bindchange="onToggle" disabled="{{saving}}" aria-label="启用订阅提醒" />
+        <switch class="alert-switch" checked="{{settings.enabled}}" color="#A74327" bindchange="onToggle" disabled="{{saving}}" aria-label="启用订阅提醒" />
       </view>
       <view wx:if="{{settings.quietStart && settings.quietEnd}}" class="account-row quiet-row">
         <text class="account-row-copy">免打扰</text>
@@ -30,7 +36,7 @@
     </view>
     <view class="account-card alert-edit">
       <view wx:if="{{keywords.length}}" class="alert-chips">
-        <button wx:for="{{keywords}}" wx:key="id" class="account-button alert-chip" data-id="{{item.id}}" bindtap="onRemove" aria-label="{{'移除 ' + item.keyword}}">
+        <button wx:for="{{keywords}}" wx:key="id" class="account-button alert-chip" data-id="{{item.id}}" data-label="{{item.keyword}}" bindtap="onRemove" aria-label="{{'移除 ' + item.keyword}}">
           {{item.keyword}} <text class="alert-chip-clear" aria-hidden="true">×</text>
         </button>
       </view>
@@ -48,7 +54,7 @@
     </view>
     <view class="account-card alert-edit">
       <view wx:if="{{categories.length}}" class="alert-chips">
-        <button wx:for="{{categories}}" wx:key="id" class="account-button alert-chip" data-id="{{item.id}}" bindtap="onRemove" aria-label="{{'移除 ' + item.name}}">
+        <button wx:for="{{categories}}" wx:key="id" class="account-button alert-chip" data-id="{{item.id}}" data-label="{{item.name || '分类'}}" bindtap="onRemove" aria-label="{{'移除 ' + item.name}}">
           {{item.name || '分类'}} <text class="alert-chip-clear" aria-hidden="true">×</text>
         </button>
       </view>

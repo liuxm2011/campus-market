@@ -1,4 +1,4 @@
-<view class="page category-entry">
+<view class="page category-page campfire">
   <view wx:if="{{error}}" class="empty">
     <text class="empty-title">暂时无法打开物品或服务列表</text>
     <button class="btn btn-sm empty-btn" bindtap="openBrowse">重试</button>

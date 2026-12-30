@@ -36,6 +36,7 @@ Page({
     sortIndex: 0,
     conditionIndex: 0,
     priceIndex: 0,
+    activeFilterCount: 0,
     showFilters: false,
     products: [],
     total: null,
@@ -59,17 +60,52 @@ Page({
       const itemCategories = (data.list || data).filter(category => !isSkillCategory(category) || String(category.id) === this.data.categoryId)
       const categories = [ALL_CATEGORY, ...itemCategories]
       const categoryIndex = Math.max(0, categories.findIndex(cat => String(cat.id) === this.data.categoryId))
-      this.setData({ categories, categoryIndex })
+      this.setData({
+        categories,
+        categoryIndex,
+        activeFilterCount: this.calcActiveFilterCount({ categoryIndex })
+      })
     }).catch(() => {})
     if (kw || categoryId || options.browse) this.search(kw)
+  },
+
+  calcActiveFilterCount(overrides = {}) {
+    const state = { ...this.data, ...overrides }
+    let count = 0
+    if (state.sortIndex > 0) count += 1
+    if (state.conditionIndex > 0) count += 1
+    if (state.priceIndex > 0) count += 1
+    if (state.activeKw && state.categoryIndex > 0) count += 1
+    return count
   },
 
   onInput(e) { this.setData({ kw: e.detail.value }) },
   onConfirm() { this.search(this.data.kw, true) },
   onHistory(e) { this.search(e.currentTarget.dataset.kw, true) },
 
+  onClearKw() {
+    this._sequence = (this._sequence || 0) + 1
+    this.setData({
+      kw: '',
+      activeKw: '',
+      searched: false,
+      loading: false,
+      loadingMore: false,
+      loadError: false,
+      products: [],
+      total: null,
+      cursor: '',
+      hasMore: false,
+      activeFilterCount: this.calcActiveFilterCount({ activeKw: '' })
+    })
+  },
+
   browseAll() {
-    this.setData({ categoryIndex: 0, categoryId: '' })
+    this.setData({
+      categoryIndex: 0,
+      categoryId: '',
+      activeFilterCount: this.calcActiveFilterCount({ categoryIndex: 0, activeKw: '' })
+    })
     this.search('')
   },
 
@@ -77,29 +113,67 @@ Page({
 
   selectCategory(e) {
     const categoryIndex = Number(e.detail.value)
-    this.setData({ categoryIndex, categoryId: String(this.data.categories[categoryIndex].id) })
+    this.setData({
+      categoryIndex,
+      categoryId: String(this.data.categories[categoryIndex].id),
+      activeFilterCount: this.calcActiveFilterCount({ categoryIndex })
+    })
+    this.search(this.data.activeKw)
+  },
+
+  onTapCategoryPill(e) {
+    const categoryIndex = Number(e.currentTarget.dataset.index)
+    const cat = this.data.categories[categoryIndex]
+    if (!cat) return
+    this.setData({
+      categoryIndex,
+      categoryId: String(cat.id),
+      activeFilterCount: this.calcActiveFilterCount({ categoryIndex })
+    })
     this.search(this.data.activeKw)
   },
 
   chooseCategory(e) {
     const categoryId = String(e.currentTarget.dataset.id)
     const categoryIndex = this.data.categories.findIndex(cat => String(cat.id) === categoryId)
-    this.setData({ categoryId, categoryIndex })
+    this.setData({
+      categoryId,
+      categoryIndex,
+      activeFilterCount: this.calcActiveFilterCount({ categoryIndex, activeKw: '' })
+    })
     this.search('')
   },
 
   selectSort(e) {
-    this.setData({ sortIndex: Number(e.detail.value) })
+    const sortIndex = Number(e.detail.value)
+    this.setData({ sortIndex, activeFilterCount: this.calcActiveFilterCount({ sortIndex }) })
     this.search(this.data.activeKw)
   },
 
   selectCondition(e) {
-    this.setData({ conditionIndex: Number(e.detail.value) })
+    const conditionIndex = Number(e.detail.value)
+    this.setData({ conditionIndex, activeFilterCount: this.calcActiveFilterCount({ conditionIndex }) })
     this.search(this.data.activeKw)
   },
 
   selectPrice(e) {
-    this.setData({ priceIndex: Number(e.detail.value) })
+    const priceIndex = Number(e.detail.value)
+    this.setData({ priceIndex, activeFilterCount: this.calcActiveFilterCount({ priceIndex }) })
+    this.search(this.data.activeKw)
+  },
+
+  resetFilters() {
+    const patch = {
+      sortIndex: 0,
+      conditionIndex: 0,
+      priceIndex: 0,
+      activeFilterCount: 0
+    }
+    if (this.data.activeKw) {
+      patch.categoryIndex = 0
+      patch.categoryId = ''
+    }
+    this.setData(patch)
     this.search(this.data.activeKw)
   },
 
@@ -124,8 +198,17 @@ Page({
     const activeKw = String(kw || '').trim().slice(0, 50)
     if (activeKw && remember) this.saveHistory(activeKw)
     this.setData({
-      kw: activeKw, activeKw, searched: true, loading: true, loadingMore: false,
-      loadError: false, products: [], cursor: '', hasMore: false, total: null
+      kw: activeKw,
+      activeKw,
+      activeFilterCount: this.calcActiveFilterCount({ activeKw }),
+      searched: true,
+      loading: true,
+      loadingMore: false,
+      loadError: false,
+      products: [],
+      cursor: '',
+      hasMore: false,
+      total: null
     })
     this.load(false)
   },
@@ -197,10 +280,5 @@ Page({
   goLoginFromModal() {
     this.setData({ showLoginModal: false })
     requireLogin(null)
-  },
-
-  goBack() {
-    if (getCurrentPages().length > 1) wx.navigateBack()
-    else wx.switchTab({ url: '/pages/home/index' })
   }
 })
