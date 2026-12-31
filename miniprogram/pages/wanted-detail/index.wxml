@@ -9,7 +9,7 @@
   <block wx:elif="{{w}}">
     <view class="demand-head {{w.isSkill ? 'demand-head-skill' : ''}}">
       <view class="demand-kind">
-        <image class="demand-sticker" src="{{w.isSkill ? '/assets/campfire/find-skill.webp' : '/assets/campfire/find-item-sticker.webp'}}" mode="aspectFit" aria-hidden="true" />
+        <image class="demand-sticker" src="{{w.isSkill ? '/assets/campfire/find-skill.png' : '/assets/campfire/find-item-sticker.png'}}" mode="aspectFit" aria-hidden="true" />
         <text>{{w.isSkill ? '找技能' : '找物品'}}</text>
         <text wx:if="{{w.categoryName}}"> · {{w.categoryName}}</text>
       </view>

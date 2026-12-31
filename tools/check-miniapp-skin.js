@@ -8,7 +8,7 @@ const miniapp = path.join(root, 'miniprogram')
 const themeDirectory = path.join(root, 'design/xiaoduangong/themes')
 const errors = []
 const validPath = /^(?:[\w-]+\/)*[\w.-]+$/
-const validAsset = /^[\w-]+\.(?:webp|png|jpg|jpeg)$/
+const validAsset = /^[\w-]+\.(?:png|jpg|jpeg)$/
 const error = message => errors.push(message)
 const read = filename => fs.readFileSync(filename, 'utf8')
 const json = filename => JSON.parse(read(filename))

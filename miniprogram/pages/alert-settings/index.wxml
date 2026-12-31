@@ -1,6 +1,6 @@
 <view class="page account-page alert-page campfire">
   <view wx:if="{{guest}}" class="empty record-state">
-    <image class="record-guest-art" src="/assets/campfire/badge.webp" mode="aspectFit" aria-hidden="true" />
+    <image class="record-guest-art" src="/assets/campfire/badge.png" mode="aspectFit" aria-hidden="true" />
     <view class="main">登录后管理提醒设置</view>
     <view class="sub">登录并绑定手机号后可配置关键词、分类与降价提醒</view>
     <button class="btn btn-sm empty-btn" bindtap="onLoginTap">去登录</button>

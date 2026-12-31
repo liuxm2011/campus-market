@@ -1,7 +1,7 @@
 <view class="page account-page login-page campfire">
   <view class="login-brand">
     <view class="login-logo">
-      <image class="login-logo-image" src="/assets/campfire/badge.webp" mode="aspectFit" aria-hidden="true" />
+      <image class="login-logo-image" src="/assets/campfire/badge.png" mode="aspectFit" aria-hidden="true" />
     </view>
     <view class="login-wordmark">小短弓</view>
     <view class="login-tagline">拉满小短弓，亮出你的本事</view>

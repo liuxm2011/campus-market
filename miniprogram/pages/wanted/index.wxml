@@ -24,7 +24,7 @@
     <button class="btn btn-sm" loading="{{loadingMore}}" disabled="{{loadingMore}}" bindtap="loadMore">继续查找</button>
   </view>
   <view wx:elif="{{!list.length}}" class="empty wanted-empty">
-    <image class="wanted-empty-art" src="/assets/campfire/empty-box.webp" mode="aspectFit" aria-hidden="true" />
+    <image class="wanted-empty-art" src="/assets/campfire/empty-box.png" mode="aspectFit" aria-hidden="true" />
     <text class="empty-title">{{activeType === 'skill' ? '还没有相关技能需求' : '还没有相关需求'}}</text>
     <text class="empty-desc">{{activeCatId ? '可以试试其他分类。' : '有需求可以从底部「发布」发帖。'}}</text>
   </view>
@@ -32,7 +32,7 @@
     <view wx:for="{{list}}" wx:key="id" class="wanted-note {{item.isSkill ? 'skill-note' : ''}}" data-id="{{item.id}}" bindtap="goDetail" aria-role="button" aria-label="{{item.title}}">
       <view class="note-kicker">
         <view class="note-kind">
-          <image class="note-sticker" src="{{item.isSkill ? '/assets/campfire/find-skill.webp' : '/assets/campfire/find-item-sticker.webp'}}" mode="aspectFit" aria-hidden="true" />
+          <image class="note-sticker" src="{{item.isSkill ? '/assets/campfire/find-skill.png' : '/assets/campfire/find-item-sticker.png'}}" mode="aspectFit" aria-hidden="true" />
           <text>{{item.isSkill ? '找技能' : '找物品'}}<text wx:if="{{item.categoryName}}"> · {{item.categoryName}}</text></text>
         </view>
         <text class="note-time">{{item.timeText}}</text>

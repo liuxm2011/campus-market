@@ -15,10 +15,10 @@ Component({
     selected: 0,
     unread: 0,
     list: [
-      { path: '/pages/home/index', text: '逛校园', image: '/assets/campfire/tab-campus.webp' },
-      { path: '/pages/wanted/index', text: '找同学', image: '/assets/campfire/tab-classmates.webp' },
-      { path: '/pages/publish/index', text: '发布', image: '/assets/campfire/tab-publish.webp', art: 'ti-publish' },
-      { path: '/pages/profile/index', text: '我的', image: '/assets/campfire/badge.webp', art: 'ti-avatar' }
+      { path: '/pages/home/index', text: '逛校园', image: '/assets/campfire/tab-campus.png' },
+      { path: '/pages/wanted/index', text: '找同学', image: '/assets/campfire/tab-classmates.png' },
+      { path: '/pages/publish/index', text: '发布', image: '/assets/campfire/tab-publish.png', art: 'ti-publish' },
+      { path: '/pages/profile/index', text: '我的', image: '/assets/campfire/badge.png', art: 'ti-avatar' }
     ]
   },
 

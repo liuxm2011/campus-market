@@ -1,6 +1,6 @@
 <view class="page campfire form-page">
   <view class="form-mast">
-    <image class="form-illustration" src="{{skill ? '/assets/campfire/find-skill.webp' : '/assets/campfire/find-item-sticker.webp'}}" mode="aspectFit" aria-hidden="true" />
+    <image class="form-illustration" src="{{skill ? '/assets/campfire/find-skill.png' : '/assets/campfire/find-item-sticker.png'}}" mode="aspectFit" aria-hidden="true" />
     <view class="form-mast-copy">
       <view class="form-heading">{{skill ? '找人帮忙' : '找物品'}}</view>
       <view class="form-note">{{skill ? '一句话说清任务和大概时间，同学直接接单。' : '一句话说清想收什么，有闲置的同学会找你。'}}</view>

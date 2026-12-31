@@ -40,7 +40,12 @@
   },
   "packOptions": {
     "ignore": [],
-    "include": []
+    "include": [
+      {
+        "type": "folder",
+        "value": "assets/campfire"
+      }
+    ]
   },
   "projectArchitecture": "multiPlatform"
 }

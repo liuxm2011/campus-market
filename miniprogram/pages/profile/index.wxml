@@ -1,6 +1,6 @@
 <view class="page has-tabbar account-page profile-page campfire">
   <view class="profile-intro">
-    <image class="profile-brand" src="/assets/campfire/badge.webp" mode="aspectFit" aria-hidden="true" />
+    <image class="profile-brand" src="/assets/campfire/badge.png" mode="aspectFit" aria-hidden="true" />
     <view wx:if="{{isLogged}}" class="profile-copy">
       <view class="profile-name">{{me.nickname || '校园同学'}}</view>
       <button class="account-button profile-school" bindtap="goSchool">
@@ -26,14 +26,14 @@
           <view class="shortcut-title">闲置</view>
           <text class="account-note">{{loading ? '查看发布' : (overview.onSale || 0) + ' 件在售'}}</text>
         </view>
-        <image class="shortcut-art" src="/assets/campfire/sell.webp" mode="aspectFit" aria-hidden="true" />
+        <image class="shortcut-art" src="/assets/campfire/sell.png" mode="aspectFit" aria-hidden="true" />
       </button>
       <button class="profile-shortcut request-shortcut account-card" bindtap="goWantedMine">
         <view class="shortcut-copy">
           <view class="shortcut-title">找同学</view>
           <text class="account-note">{{overview.activeWanted == null ? '查看我的需求' : overview.activeWanted + ' 条进行中'}}</text>
         </view>
-        <image class="shortcut-art" src="/assets/campfire/find-item-sticker.webp" mode="aspectFit" aria-hidden="true" />
+        <image class="shortcut-art" src="/assets/campfire/find-item-sticker.png" mode="aspectFit" aria-hidden="true" />
       </button>
     </view>
 

@@ -2,7 +2,7 @@
   <view class="wrap">
     <view class="home-head">
       <view class="home-brand">
-        <image class="home-logo" src="/assets/campfire/badge.webp" mode="aspectFit" aria-hidden="true" />
+        <image class="home-logo" src="/assets/campfire/badge.png" mode="aspectFit" aria-hidden="true" />
         <text>小短弓</text>
         <text wx:if="{{demoMode}}" class="home-demo">演示</text>
       </view>
@@ -28,7 +28,7 @@
         <text>拉满小短弓，</text>
         <text>亮出你的本事</text>
       </view>
-      <image class="home-illustration" src="/assets/campfire/home-board.webp" mode="aspectFit" aria-hidden="true" />
+      <image class="home-illustration" src="/assets/campfire/home-board.png" mode="aspectFit" aria-hidden="true" />
     </view>
 
     <view class="sect-bar">
@@ -125,7 +125,7 @@
 
       <!-- 空态 -->
       <view wx:else class="empty">
-        <image class="campfire-empty-art" src="/assets/campfire/empty-box.webp" mode="aspectFit" aria-hidden="true" />
+        <image class="campfire-empty-art" src="/assets/campfire/empty-box.png" mode="aspectFit" aria-hidden="true" />
         <text class="empty-title">本校还没有闲置帖</text>
         <text class="empty-desc">可以发出第一件闲置，让同学找到它</text>
         <view class="btn btn-sm empty-btn" bindtap="goPublish">去发布</view>

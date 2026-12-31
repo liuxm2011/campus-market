@@ -1,7 +1,7 @@
 <view class="page sch-page campfire">
   <!-- 页头引导（P01 #1） -->
   <view class="wrap-h">
-    <image class="school-mark" src="/assets/campfire/badge.webp" mode="aspectFit" />
+    <image class="school-mark" src="/assets/campfire/badge.png" mode="aspectFit" />
     <view class="h1">先选你的学校</view>
     <view class="wrap-h-p">逛逛同学发布的物品、服务和求购。之后也可以切换学校。</view>
   </view>

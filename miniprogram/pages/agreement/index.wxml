@@ -1,7 +1,7 @@
 <view class="page account-page agreement-page campfire">
   <view class="doc">
     <view class="agreement-head">
-      <image src="/assets/campfire/badge.webp" class="agreement-logo" mode="aspectFit" aria-hidden="true" />
+      <image src="/assets/campfire/badge.png" class="agreement-logo" mode="aspectFit" aria-hidden="true" />
       <view class="h1">{{mode === 'privacy' ? '小短弓隐私政策' : '小短弓用户协议'}}</view>
       <view class="meta">版本 {{version}} · 生效日 2026-10-26</view>
     </view>

@@ -186,7 +186,7 @@
   <view wx:if="{{showLoginModal}}" class="mask" bindtap="closeLoginModal"></view>
   <view wx:if="{{showLoginModal}}" class="sheet login-modal">
     <view class="lm-grip"></view>
-    <image class="lm-art" src="/assets/campfire/badge.webp" mode="aspectFit" aria-hidden="true" />
+    <image class="lm-art" src="/assets/campfire/badge.png" mode="aspectFit" aria-hidden="true" />
     <view class="lm-title">{{loginFrom === 'contact' ? '登录后即可查看联系方式' : (loginFrom === 'message' ? '登录后即可私信发布者' : '登录后即可收藏')}}</view>
     <view class="lm-sub">{{loginFrom === 'contact' ? '联系前需登录，双方都是本校同学' : (loginFrom === 'message' ? '留言仅你和发布者可见' : '收藏后可在「我的」中随时找回')}}</view>
     <view class="btn block lm-go" bindtap="goLoginFromModal">去登录</view>
