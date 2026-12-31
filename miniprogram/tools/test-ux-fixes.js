@@ -86,7 +86,7 @@ function loadPage(relPath, tabBar = null) {
 
 const flush = () => new Promise(r => setImmediate(r))
 
-test('product-detail: 静默刷新不闪白且不重置轮播索引，画廊按 678rpx 算高度，静默拉未读', async () => {
+test('product-detail: 静默刷新不闪白且不重置轮播索引，画廊按 678rpx 算高度，下线私信时不拉未读', async () => {
   const { log } = boot({
     respond: (method, path) => {
       if (path === '/products/42') {
@@ -117,7 +117,8 @@ test('product-detail: 静默刷新不闪白且不重置轮播索引，画廊按 
 
   assert.equal(p.data.loading, false)
   assert.equal(p.data.galleryH, 678)
-  assert.equal(p.data.msgUnread, 3)
+  assert.equal(p.data.msgUnread, 0)
+  assert.equal(log.requests.some(r => String(r.url).includes('/messages/sessions')), false)
 
   p.setData({ current: 1 })
   let loadingSetToTrue = false

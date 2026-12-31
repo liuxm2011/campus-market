@@ -227,7 +227,7 @@ async function ensureAuth() {
 
 /**
  * 显式登录拦截（新老用户 1 次点击登录，手机号门槛延后到发布场景）：
- * - 默认 requirePhone=false：仅要求已显式登录即可放行（收藏、私信、查看联系方式、我的页）
+ * - 默认 requirePhone=false：仅要求已显式登录即可放行（收藏、查看联系方式、我的页）
  * - requirePhone=true：发布闲置/求购提交前额外核实手机号，未绑号跳 `/pages/login/index?mode=phone`
  *
  * @param afterLogin 登录成功后要执行的动作（字符串键或函数），存进全局由来源页消费

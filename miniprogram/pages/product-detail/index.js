@@ -3,6 +3,9 @@ const fmt = require('../../utils/fmt')
 const { composeShareImage } = require('../../utils/share-card')
 const app = getApp()
 
+/** 审核合规：暂下线站内一对一私信 UI（避免触发社交-陌生人交友类目要求），统一通过「查看联系方式」沟通 */
+const PRIVATE_MSG_ENABLED = false
+
 /** 成色枚举名 → 中文（ProductEnums.Cond；首页/收藏页同口径） */
 const COND_TEXT = { NEW: '全新', LIKE_NEW: '几乎全新', LIGHT_USED: '轻微使用', HEAVY_USED: '明显使用' }
 
@@ -60,13 +63,13 @@ Page({
     this.load({ silent: !!this.data.p })
     const action = consumeAfterLogin()
     if (action && isLoggedIn()) this.resumeAfterLogin(action)
-    if (this.data.msgFocusId) {
+    if (PRIVATE_MSG_ENABLED && this.data.msgFocusId) {
       const focusId = this.data.msgFocusId
       this.setData({ msgFocusId: '' })
       this.onOpenMessages(focusId)
       return
     }
-    if (this.data.showMsgSheet && this.data.msgView === 'thread' && this.data.msgPeerId) {
+    if (PRIVATE_MSG_ENABLED && this.data.showMsgSheet && this.data.msgView === 'thread' && this.data.msgPeerId) {
       this.pollMessages()
       this.startMsgPolling()
     }
@@ -75,7 +78,7 @@ Page({
   resumeAfterLogin(action) {
     if (action === 'contact') this.onContactSeller()
     else if (action === 'favorite') this.toggleFavorite()
-    else if (action === 'message') this.onOpenMessages()
+    else if (action === 'message' && PRIVATE_MSG_ENABLED) this.onOpenMessages()
   },
 
   load(opts) {
@@ -123,7 +126,7 @@ Page({
         error: false
       })
       this.loadSimilar(p.categoryId)
-      if (isLoggedIn()) {
+      if (PRIVATE_MSG_ENABLED && isLoggedIn()) {
         this.loadUnreadCount()
       }
     }).catch(e => {

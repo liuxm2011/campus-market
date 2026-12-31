@@ -106,7 +106,7 @@ SELECT * FROM (
     12.00, 42.00, 2, '/mk/upload/seed/coldstart/book-04.jpg', 1, 0, '女生3栋楼下', '', '', 0, 77, 6,
     DATE_SUB(NOW(), INTERVAL 62 HOUR), DATE_SUB(NOW(), INTERVAL 62 HOUR), DATE_SUB(NOW(), INTERVAL 62 HOUR)
   UNION ALL SELECT 688, @u7, 4, '课外文学小说三本 打包出',
-    '平时睡前翻完的几本小说，没有折痕也很新，不想单本折腾了，三本打包带走，喜欢看书的同学私信我。',
+    '平时睡前翻完的几本小说，没有折痕也很新，不想单本折腾了，三本打包带走，喜欢看书的同学联系我。',
     28.00, 96.00, 2, '/mk/upload/seed/coldstart/book-05.jpg', 1, 0, '图书馆咖啡角', '', '', 0, 94, 10,
     DATE_SUB(NOW(), INTERVAL 84 HOUR), DATE_SUB(NOW(), INTERVAL 84 HOUR), DATE_SUB(NOW(), INTERVAL 84 HOUR)
   UNION ALL SELECT 688, @u2, 4, '大学物理+线性代数 辅导练习册',
@@ -196,7 +196,7 @@ SELECT * FROM (
 
   -- 服务 (3)
   UNION ALL SELECT 688, @u9, 25, '校园约拍 毕业照/写真/活动跟拍',
-    '微单 35mm 定焦拍摄，擅长日系清新和自然光人像，可拍个人写真、闺蜜照、社团活动记录。全底片简修，精修 9 张，校内时间私信约。',
+    '微单 35mm 定焦拍摄，擅长日系清新和自然光人像，可拍个人写真、闺蜜照、社团活动记录。全底片简修，精修 9 张，校内时间查看联系方式预约。',
     60.00, NULL, 1, '/mk/upload/seed/coldstart/service-01.jpg', 1, 0, '校内自选景点', '', '', 0, 168, 14,
     DATE_SUB(NOW(), INTERVAL 16 HOUR), DATE_SUB(NOW(), INTERVAL 16 HOUR), DATE_SUB(NOW(), INTERVAL 16 HOUR)
   UNION ALL SELECT 688, @u9, 25, '海报/修图/证件照精修 当天出',
@@ -210,7 +210,7 @@ SELECT * FROM (
 
   -- 跑腿 (2)
   UNION ALL SELECT 688, @u1, 26, '代打印资料 彩色/黑白送到楼下',
-    '平时课余顺路打印，复习提纲、实验报告、论文初稿都行，装订整齐送到寝室楼下，量大可小刀，发私信告诉我页数。',
+    '平时课余顺路打印，复习提纲、实验报告、论文初稿都行，装订整齐送到寝室楼下，量大可小刀，点击查看联系方式沟通页数。',
     5.00, NULL, 1, '/mk/upload/seed/coldstart/errand-01.jpg', 1, 0, '全校宿舍楼下', '', '', 0, 92, 6,
     DATE_SUB(NOW(), INTERVAL 29 HOUR), DATE_SUB(NOW(), INTERVAL 29 HOUR), DATE_SUB(NOW(), INTERVAL 29 HOUR)
   UNION ALL SELECT 688, @u8, 26, '校园代寄大件/行李箱搬运帮手',
@@ -260,7 +260,7 @@ SELECT * FROM (
     '', '', 0, DATE_ADD(NOW(), INTERVAL 18 DAY), 58, 4, DATE_SUB(NOW(), INTERVAL 9 HOUR)
   UNION ALL SELECT 688, @u4, 27, '收一台宿舍夹式小风扇',
     NULL, 25.00, 3, 0,
-    '希望声音小一点、夹床架稳当，USB 供电款优先，有的同学私信我成色。',
+    '希望声音小一点、夹床架稳当，USB 供电款优先，有的同学联系我发成色。',
     '', '', 0, DATE_ADD(NOW(), INTERVAL 22 DAY), 35, 2, DATE_SUB(NOW(), INTERVAL 16 HOUR)
   UNION ALL SELECT 688, @u1, 10, '想收一把入门 23 寸尤克里里',
     60.00, 120.00, 2, 0,
@@ -286,7 +286,7 @@ SELECT * FROM (
   -- 找人帮忙 / 服务 (6)
   UNION ALL SELECT 688, @u8, 25, '找同学帮忙美化答辩 PPT（约 15 页）',
     40.00, 80.00, NULL, 0,
-    '下周小组汇报，文字内容已经整理好了，主要想重新排版配色显得专业一点，私信发样稿看风格。',
+    '下周小组汇报，文字内容已经整理好了，主要想重新排版配色显得专业一点，联系我发样稿看风格。',
     '', '', 0, DATE_ADD(NOW(), INTERVAL 15 DAY), 86, 5, DATE_SUB(NOW(), INTERVAL 6 HOUR)
   UNION ALL SELECT 688, @u2, 25, '社团招新 1 分钟短视频剪辑',
     50.00, 100.00, NULL, 0,
@@ -302,7 +302,7 @@ SELECT * FROM (
     '', '', 0, DATE_ADD(NOW(), INTERVAL 14 DAY), 52, 3, DATE_SUB(NOW(), INTERVAL 45 HOUR)
   UNION ALL SELECT 688, @u6, 25, '找校园摄影拍一组个人日常写真',
     NULL, 120.00, NULL, 0,
-    '想趁天气好在操场和教学楼附近拍一套清新风格照片，底片全给、精修 9 张左右，带样片私信聊时间。',
+    '想趁天气好在操场和教学楼附近拍一套清新风格照片，底片全给、精修 9 张左右，联系我约时间。',
     '', '', 0, DATE_ADD(NOW(), INTERVAL 28 DAY), 112, 8, DATE_SUB(NOW(), INTERVAL 66 HOUR)
   UNION ALL SELECT 688, @u9, 25, '帮忙精修几张简历证件照',
     10.00, 25.00, NULL, 0,

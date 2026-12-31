@@ -6,13 +6,13 @@
 
 | 项目 | 当前状态 |
 | --- | --- |
-| 分支与提交 | `main`（已与 `origin/main` 同步；最新代码 `9ff0651`） |
+| 分支与提交 | `main`（已与 `origin/main` 同步；最新业务代码 `e57dddf` + 审核合规方案 A） |
 | 业务模式 | 纯信息撮合 v2.0（已移除在线交易、订单、退款、结算域），极简 AI 发布 V1 |
 | 学校模式 | **单校默认模式**（`mk.school.multi_enabled=0`，`mk.school.default_name=萍乡学院`，线上 `id=688`）。后台把 `mk.school.multi_enabled` 改为 `1` 即可免发版恢复选校页 |
 | 登录与手机号 | **新老用户 1 次点击微信一键登录**（未勾协议弹确认框「同意并登录」直通，取消登录页强制第二步绑手机号）。手机号门槛仅保留在发布闲置/求购提交时（`?mode=phone`，暂不绑定不清空登录态） |
 | 小程序皮肤 | 营地篝火（`campfire`）17/17 页全覆盖，4 项自定义底栏；`miniprogram/assets/campfire/` 全部 12 张运行图（含新增 `empty-search.png`）均为压缩 `.png` 并加入 `packOptions.include` |
 | 生产服务器 | SSH 别名 `campus-market`（`root@101.37.78.97`，专用密钥 `~/.ssh/campus_market_ed25519`），部署目录 `/opt/campus-market` |
-| 线上服务状态 | `mk-backend`、`mk-mysql`、`mk-redis` 均运行且健康，宿主 `nginx` 为 `active`；对外接口 `https://hyfastservice.com/mk/api`；生产 `AI_MODEL` 已切换为 `doubao-seed-2.0-mini`；萍乡学院（`id=688`）冷启动种子已灌入（57 件在售商品/服务、14 条有效需求） |
+| 线上服务状态 | `mk-backend`、`mk-mysql`、`mk-redis` 均运行且健康，宿主 `nginx` 为 `active`；对外接口 `https://hyfastservice.com/mk/api`；生产 `AI_MODEL` 已切换为 `doubao-seed-2.0-mini`；萍乡学院（`id=688`）冷启动种子已灌入，已按审核合规清理 3 条交友/捞人历史假数据 |
 | 数据库迁移 | Flyway 已执行至 **`V15`**（`V14` 放宽售价 `>=0` 与预算可空；`V15` 单校默认模式配置），`ct_config` 共 37 个键 |
 | 线上运行包 | 已部署 commit `376f8c0`（`/opt/campus-market/jar/campus-market.jar`，旧包已备份） |
 
@@ -44,7 +44,16 @@
 
 ## 变更交接日志（按时间倒序）
 
-### 2026-12-31 · 本次提交 · 建立假数据总登记表并固化先表后库规则
+### 2026-12-31 · 本次提交 · 微信审核合规加固（方案 A）：下线私信 UI 并清理 3 条交友/捞人假数据
+
+- **驳回原因**：微信审核报《常见拒绝情形 2.1》——商品详情页「私信发布者」弹出 1 对 1 实时聊天窗，被判定涉及陌生人/熟人即时沟通，要求补 `社交-陌生人交友` 类目。
+- **前端改造**：`pages/product-detail/index.wxml` 移除「私信发布者 / 买家留言」按钮、半屏聊天弹层及对应登录弹窗文案，买家仅保留「查看联系方式」主按钮；`pages/product-detail/index.js` 新增 `PRIVATE_MSG_ENABLED = false` 开关（停用未读拉取、轮询与跳转自动弹层，后端接口保持兼容未删）；同步清理 `request.js` 注释中的「私信」。
+- **数据清理（严格先改表再删库）**：先在 `sql/mock-data-registry.md` 标记 `pending_delete`，再事务删除 `mock_px` 下商品 `88506`（含图 `78`，「帮美女室友找对象」）及需求 `102`（「给闺蜜找对象 性格超好」）、`103`（「捞人 昨天图书馆三楼白T男生」），回填状态为 `deleted`；同步将 `coldstart_px` 中 6 条描述的「私信」替换为「联系我 / 查看联系方式」（并更新 `sql/seed_pingxiang_coldstart_20261231.sql`）。线上复查含「找对象/捞人/交友/脱单/约会/私信/聊骚」记录归零。
+- **验证**：`node --check`、`check-miniapp-skin.js --theme campfire --complete`（17/17）、`check-wxml-fields.js`、`check-cross-refs.js`（0 错误）及 7 套 `test-*.js`（94 项断言）全部通过。
+- **关键文件**：`miniprogram/pages/product-detail/index.wxml`、`miniprogram/pages/product-detail/index.js`、`miniprogram/utils/request.js`、`miniprogram/tools/test-ux-fixes.js`、`sql/mock-data-registry.md`、`sql/seed_pingxiang_coldstart_20261231.sql`、`HANDOFF.md`、`Task.md`。
+- **线上状态**：数据库清理与文案更新已生效；小程序代码待上传 `2.1.1` 重提审核。
+
+### 2026-12-31 · `1b28225` · 建立假数据总登记表并固化先表后库规则
 
 - **内容**：全量盘点线上数据库假数据并登记至 [sql/mock-data-registry.md](sql/mock-data-registry.md)（共 3 批：`coldstart_px`、`mock_px`、`mock_openid`；合计 **25 位假用户、63 件假商品/服务、29 条假需求**），附按批次事务删除 SQL 与新增登记流程；在 `AGENTS.md` 新增强制规则：后续增删改假数据必须先改登记表再操作数据库。
 - **关键文件**：`sql/mock-data-registry.md`、`AGENTS.md`、`HANDOFF.md`。
