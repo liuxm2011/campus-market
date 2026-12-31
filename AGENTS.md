@@ -10,6 +10,11 @@
 - 需要查找相关资料时，可在本机通过 Notion MCP 进行查询（如 `notion-search` / `notion-fetch`）。
 - 查询到的任何密码、私钥、Token、AppSecret、API Key 等敏感凭证严禁写入仓库文件、`HANDOFF.md`、提交日志或直接回显到聊天回复中。
 
+# 假数据登记与变更规范（强制）
+
+- 全库假数据（种子/演示/测试用户、商品、图片、需求）的单一真相源为 [sql/mock-data-registry.md](sql/mock-data-registry.md)。
+- 以后任何**新增、修改或统一删除**假数据，都必须**先在 `sql/mock-data-registry.md` 中登记或改状态**，再生成/执行对应的数据库 SQL，最后回填实际 ID、状态与日期。严禁绕过该表直接对数据库增删假数据，严禁误删真实用户（`oKZBb7...` 等）。
+
 # 小程序皮肤管理
 
 - 修改小程序页面、主题图片、原生导航栏或自定义底栏前，读取 [皮肤清单](design/xiaoduangong/themes/skin-manifest.json) 和 [营地篝火方案](design/xiaoduangong/themes/campfire-ui-plan.md)。

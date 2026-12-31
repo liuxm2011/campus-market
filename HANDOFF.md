@@ -44,7 +44,13 @@
 
 ## 变更交接日志（按时间倒序）
 
-### 2026-12-31 · 本次提交 · 修复需求详情页发布者头像未走 `imgUrl` 导致加载失败
+### 2026-12-31 · 本次提交 · 建立假数据总登记表并固化先表后库规则
+
+- **内容**：全量盘点线上数据库假数据并登记至 [sql/mock-data-registry.md](sql/mock-data-registry.md)（共 3 批：`coldstart_px`、`mock_px`、`mock_openid`；合计 **25 位假用户、63 件假商品/服务、29 条假需求**），附按批次事务删除 SQL 与新增登记流程；在 `AGENTS.md` 新增强制规则：后续增删改假数据必须先改登记表再操作数据库。
+- **关键文件**：`sql/mock-data-registry.md`、`AGENTS.md`、`HANDOFF.md`。
+- **线上状态**：仅文档与规范变更（只读核对数据库，未做写操作）。
+
+### 2026-12-31 · `e57dddf` · 修复需求详情页发布者头像未走 `imgUrl` 导致加载失败
 
 - **问题现象**：查看「找同学」详情页时，报错 `/Desktop/campus-market/miniprogram/mk/upload/seed/coldstart/avatar-06.jpg` 无法加载。
 - **根因**：线上 `/mk/upload/seed/coldstart/avatar-06.jpg` 实际已存在（`HTTP 200 image/jpeg`）；但 `miniprogram/pages/wanted-detail/index.js` 未将 `w.publisher.avatar` 经过 `imgUrl()` 补全域名，导致模拟器把相对路径当成本地包内路径。全站 `<image src=>` 排查确认其余动态图片（含 `product-detail` 的 `sellerAvatar` / `peerAvatar` / `images`）均已正确调用 `imgUrl()`。
