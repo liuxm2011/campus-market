@@ -53,6 +53,9 @@
   - 小程序冷启动通过 `app.ensurePublicConfig()` 自动对齐默认校（游客直写本地，已登录自动 `PUT /user/school` 换签 token），不再弹出 1365 校列表；首页、我的、设置页在单校模式下收起切校箭头并禁用跳页，保留 `pages/school-select/index` 供日后开启多校开关时自动恢复。
   - `pages/login/index` 实现新老用户 1 次点击微信一键登录（未勾协议时弹标准确认框「同意并登录」直通，登录不再强制进第二步绑手机号）；手机号绑定门槛延后至发布闲置与发布求购提交时（`requireLogin(action, { requirePhone: true })` 跳 `/pages/login/index?mode=phone`，暂不绑定保留登录态）。
   - `utils/request.js` 的 `handleBody` 兼容读取 `GlobalExceptionHandler` 平铺 `code=1001` 的 `data` 字段校验错误文案。
+- **营地篝火「找不到」插画与模拟器线上联调模式（2026-12-31，`70aff5b` / `9ff0651`）**：
+  - 搜索页（`pages/search`）与选校页（`pages/school-select`）无结果空态统一接入透明索引色 PNG `assets/campfire/empty-search.png`（`342×257`，13.5 KB），同步登记至 `skin-manifest.json`。
+  - `config.js` / `app.js` / `request.js` 新增仅限开发者工具模拟器的 `?remote=1` 编译模式（`REMOTE_ORIGIN = https://hyfastservice.com`），切换 `local`/`remote` 时自动清理 `mk_token`、`mk_logged_explicit`、`mk_phone_checked`、`mk_public_config`、`mk_school` 防串环境 `401`；已在模拟器验证可正常展示线上服务端数据。
 
 ## 历史记录：收款授权（已于 v2.0 下线）
 

@@ -6,7 +6,7 @@
 
 | 项目 | 当前状态 |
 | --- | --- |
-| 分支与提交 | `main`（已与 `origin/main` 同步；最新业务代码 `70aff5b`） |
+| 分支与提交 | `main`（已与 `origin/main` 同步；最新代码 `9ff0651`） |
 | 业务模式 | 纯信息撮合 v2.0（已移除在线交易、订单、退款、结算域），极简 AI 发布 V1 |
 | 学校模式 | **单校默认模式**（`mk.school.multi_enabled=0`，`mk.school.default_name=萍乡学院`，线上 `id=688`）。后台把 `mk.school.multi_enabled` 改为 `1` 即可免发版恢复选校页 |
 | 登录与手机号 | **新老用户 1 次点击微信一键登录**（未勾协议弹确认框「同意并登录」直通，取消登录页强制第二步绑手机号）。手机号门槛仅保留在发布闲置/求购提交时（`?mode=phone`，暂不绑定不清空登录态） |
@@ -37,17 +37,18 @@
 
 ## 待办与未决项
 
-- [ ] **真机体验版验收**：小程序版本 **`2.1.0`**（commit `70aff5b`，762.1 KB）已上传至微信公众平台；请在后台选为体验版并在真机关闭调试模式复测：冷启动直进萍乡学院、1 次点击微信登录、发布面议（0 元）、找同学点相关闲置跳转无乱码、私信发单字符 `?`、搜索/选校无结果「找不到」插画、iOS 底栏图标与 Logo 显示。
+- [ ] **真机体验版验收**：小程序版本 **`2.1.0`**（commit `70aff5b`，762.1 KB）已上传至微信公众平台；模拟器 `remote=1` 已确认可正常看到线上服务端数据。请在后台选为体验版并在真机关闭调试模式复测：冷启动直进萍乡学院、1 次点击微信登录、发布面议（0 元）、找同学点相关闲置跳转无乱码、私信发单字符 `?`、搜索/选校无结果「找不到」插画、iOS 底栏图标与 Logo 显示。
 - [ ] **修复 `selfcheck.py` 模板字面量误报**：`miniprogram/tools/selfcheck.py` 对 `pages/search/index${query}` 报未注册跳转目标（非代码 Bug，待放宽静态校验正则）。
 - [ ] **提审前替换订阅模板 ID**：将 `miniprogram/utils/config.js` 的 `SUBSCRIBE_TMPL_PRICE_DROP` 替换为正式模板 ID。
+- [ ] **生产联系方式密钥独立配置**：生产启动日志提示未显式配置 `cm.crypto.contact-key`（目前由 JWT 密钥派生）；后续更换 JWT 密钥前建议在 `.env` 显式配置独立 `MK_CONTACT_KEY`。
 
 ## 变更交接日志（按时间倒序）
 
-### 2026-12-31 · 本次提交 · 模拟器支持 `remote=1` 直连线上服务器后端
+### 2026-12-31 · `9ff0651` · 模拟器支持 `remote=1` 直连线上服务器后端（已验证可见数据）
 
 - **问题原因**：`miniprogram/utils/config.js` 在开发者工具模拟器（`develop`）默认请求本地网关 `http://127.0.0.1:18082/mk/api`；本地库停在旧结构（`configCount=35`，萍乡学院 `688` 下 0 件商品），导致模拟器看不到线上数据。
 - **改动**：`config.js` 新增 `REMOTE_ORIGIN`；`app.js` 与 `request.js` 新增仅限模拟器的 `remoteMode`（`?remote=1`），并在 `local`/`remote` 环境切换时自动清理 `mk_token`/`mk_logged_explicit`/`mk_phone_checked`/`mk_public_config`/`mk_school` 防串环境 401；`project.private.config.json` 恢复编译模式「小短弓 · 线上服务器（真实数据）」「小短弓 · 线上服务器（登录页）」「小短弓 · 演示首页」。
-- **验证**：`check-miniapp-skin.js --theme campfire --complete`（17/17）、`check-wxml-fields.js`、`check-cross-refs.js`（0 错误）及 7 套 `test-*.js`（含新增 `remote=1` 与切环境清缓存用例，共 93 项）全过。
+- **验证**：`check-miniapp-skin.js --theme campfire --complete`（17/17）、`check-wxml-fields.js`、`check-cross-refs.js`（0 错误）及 7 套 `test-*.js`（含新增 `remote=1` 与切环境清缓存用例，共 93 项）全过。用户已在微信开发者工具确认可正常看到服务端数据。
 - **线上状态**：仅影响模拟器开发联调；真机与体验/正式版行为不变。线上核验：`products?guestSchoolId=688` 返回 20 件真实商品，`wanted?guestSchoolId=688` 当前为 0 条。
 
 ### 2026-12-31 · `70aff5b`（及本次文档更新） · 生产 `AI_MODEL` 切换、补齐「找不到」插画并上传小程序 `2.1.0`

@@ -8,6 +8,9 @@
 
 | 日期 | 提交 | 更新内容 |
 | --- | --- | --- |
+| 2026-12-31 | `9ff0651` | **模拟器 `remote=1` 直连线上服务器后端**：新增仅限模拟器的 `remoteMode` 与 `project.private.config.json` 编译模式「小短弓 · 线上服务器（真实数据）」，切环境自动清理鉴权与学校缓存防串环境 `401`；已确认开发者工具可正常展示线上数据。 |
+| 2026-12-31 | `70aff5b` | **生产 `AI_MODEL` 切换、「找不到」插画与 `2.1.0` 上传**：生产切换 `AI_MODEL=doubao-seed-2.0-mini`（实测 `0.44s`）并重建 `mk-backend`；生成并接入透明底营地篝火「找不到」插画 `empty-search.png` 至搜索页与选校页（运行图共 12 张）；CLI 上传小程序 `2.1.0`（`762.1 KB`）。 |
+| 2026-12-31 | `376f8c0` | **单校默认萍乡学院、1 次点击登录与 3 个 Bug 修复**：新增 Flyway `V15`（`mk.school.multi_enabled=0`、`default_name=萍乡学院`），`GET /configs/public` 下发单校配置；登录页改为 1 次点击微信一键登录，手机号门槛延后至发布提交；修复相关闲置跳转 URL 解码、面议 `0` 元与私信单字符 `?`（后端已随 `0476ee0` 部署）。 |
 | 2026-12-31 | `3015abc` | **iOS 真机主题图修复**：将 `miniprogram/assets/campfire/` 全部 11 张运行图由 `.webp` 转为保留透明通道的压缩 `.png`（共 126.0 KB），纳入 `miniprogram/project.config.json` 的 `packOptions.include` 打包白名单，并在 `tools/check-miniapp-skin.js` 禁止主题运行图使用 `.webp`，解决 iOS 真机底栏图标与 Logo 空白问题。 |
 | 2026-12-31 | `5a83028` | **出闲置 AI 识图非商品容错**：`POST /ai/publish-suggest` 新增 `recognized` 字段与 `isItem` 判定；上传屏幕截图、聊天记录、文档等非商品图，以及读图失败或 AI 不可用时，不再预填通用模板，改为提示用户手动填写并保留已有手填内容，不阻断发布。 |
 | 2026-12-31 | `c25b36a` | **极简发布 V1 与 `doubao-seed-2.0-mini` 升级**：切换火山引擎 Coding Plan 默认模型为 `doubao-seed-2.0-mini`（关闭思考，实测纯文本约 `0.84s`、带图约 `1.58s`）；新增 Flyway `V14` 放宽售价 `>= 0`（`0` 表示面议）与求购预算上限可空（预算面议）；升级 `POST /ai/publish-suggest` 输出结构化分类、成色、参考价与风控级；新增 `POST /ai/wanted-parse` 解析一句话需求；重构小程序「出闲置」（照片置顶、首图自动识别、面议与折叠次要项）和「找物品 / 找人帮忙」（场景胶囊、一句话输入、AI 智能整理与折叠细节），全站适配面议展示。 |
@@ -29,7 +32,7 @@
 | 层 | 选型 |
 | --- | --- |
 | 小程序 | 微信原生框架（WXML / WXSS / JS），17 页，4 项自定义底栏，营地篝火皮肤（压缩 PNG 运行图） |
-| 后端 | Java 17、Spring Boot 3.5.16、MyBatis 3.0.4、HikariCP、MySQL 8、Redis、Flyway（`V1–V14`），模块化单体（`cm-common` + `cm-app`） |
+| 后端 | Java 17、Spring Boot 3.5.16、MyBatis 3.0.4、HikariCP、MySQL 8、Redis、Flyway（`V1–V15`），模块化单体（`cm-common` + `cm-app`） |
 | AI 模型 | 火山引擎 Coding Plan（`/api/coding/v3`），默认 `doubao-seed-2.0-mini`（`thinking.type=disabled`） |
 | 管理端 | Vue 3、Vite、Element Plus、Vue Router 4、ECharts（部署前缀 `/mk/admin/`） |
 | 部署 | Docker Compose + 宿主 Nginx（`/mk/api/`、`/mk/upload/`、`/mk/admin/`、`/mk/agreement.html`、`/mk/privacy.html`） |
