@@ -92,7 +92,7 @@
 
     <!-- 空态 -->
     <view wx:if="{{!visibleGroups.length}}" class="empty">
-      <view class="mk-icon icon-empty-box empty-icon"></view>
+      <image class="empty-illustration" src="/assets/campfire/empty-search.png" mode="aspectFit" />
       <view class="empty-title">{{kw ? '没有找到「' + kw + '」' : '暂时没有可选学校'}}</view>
       <view class="empty-desc">换个关键词试试，或者联系客服开通你的学校</view>
     </view>

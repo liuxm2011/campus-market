@@ -83,7 +83,7 @@
     </view>
 
     <view wx:else class="search-empty">
-      <image class="empty-illustration" src="/assets/campfire/empty-box.png" mode="aspectFit" />
+      <image class="empty-illustration" src="/assets/campfire/empty-search.png" mode="aspectFit" />
       <text class="search-section-title">暂时没找到</text>
       <text class="result-meta">{{activeKw ? '发个求购，让同学来找你' : '也可以换个筛选条件看看'}}</text>
       <text class="empty-slogan">拉满小短弓，亮出你的本事</text>

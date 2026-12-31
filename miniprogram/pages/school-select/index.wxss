@@ -96,6 +96,7 @@
   text-align: center;
 }
 .kefu-btn::after { border: none; }
+.empty-illustration { width: 232rpx; height: 176rpx; margin-bottom: 16rpx; }
 .agree {
   position: fixed;
   z-index: 20;

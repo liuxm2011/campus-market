@@ -25,9 +25,9 @@
   },
   "pages": [
     { "route": "pages/home/index", "name": "逛校园", "applied": ["campfire"], "assets": ["badge.png", "home-board.png", "empty-box.png"] },
-    { "route": "pages/school-select/index", "name": "选择学校", "applied": ["campfire"], "assets": ["badge.png"] },
+    { "route": "pages/school-select/index", "name": "选择学校", "applied": ["campfire"], "assets": ["badge.png", "empty-search.png"] },
     { "route": "pages/category/index", "name": "浏览闲置", "applied": ["campfire"], "assets": [] },
-    { "route": "pages/search/index", "name": "搜索闲置", "applied": ["campfire"], "assets": ["badge.png", "empty-box.png"] },
+    { "route": "pages/search/index", "name": "搜索闲置", "applied": ["campfire"], "assets": ["badge.png", "empty-search.png"] },
     { "route": "pages/product-detail/index", "name": "闲置详情", "applied": ["campfire"], "assets": ["badge.png"] },
     { "route": "pages/publish/index", "name": "发布", "applied": ["campfire"], "assets": ["sell.png", "find-item-sticker.png", "find-skill.png"] },
     { "route": "pages/my-listings/index", "name": "我的发布", "applied": ["campfire"], "assets": ["badge.png", "empty-box.png"] },
