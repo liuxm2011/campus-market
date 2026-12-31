@@ -44,6 +44,10 @@ public class AiService {
     private static final int SCENE_SUGGEST = 1;
     private static final int SCENE_WANTED_PARSE = 2;
 
+    private static final String SOURCE_AI = "AI";
+    private static final String SOURCE_RULE = "RULE";
+    private static final String NOT_ITEM_REASON = "图片不是可转让的商品实物";
+
     private static final String RISK_SAFE = "SAFE";
     private static final String RISK_BLOCK = "BLOCK";
     private static final String DEFAULT_RISK_REASON = "内容疑似包含平台禁售或违规信息，请核对后修改";
@@ -93,16 +97,19 @@ public class AiService {
     public AiVO.SuggestResult publishSuggest(Long uid, String imageUrl, Integer categoryId,
                                              String categoryName, String titleDraft,
                                              String condLevel, String deliveryType, String meetPlace) {
-        List<Category> active = activeCategories();
-        List<Category> itemCats = filterCategories(active, false);
-        Category fallbackCat = resolveCategory(null, categoryId, categoryName, itemCats, active);
-        String fallbackCond = resolveCondLevel(null, condLevel, ProductEnums.Cond.LIKE_NEW.name());
-
         if (!enabled()) {
             writeLog(uid, SCENE_SUGGEST, 0, false, true, "AI 功能未开启");
-            return ruleSuggest(fallbackCat, categoryId, categoryName, titleDraft, fallbackCond, "AI 功能未开启");
+            return notRecognized(SOURCE_RULE, "AI 功能未开启");
         }
         checkQuota(uid);
+
+        String dataUrl = imageDataUrl(imageUrl);
+        if (dataUrl == null) {
+            return notRecognized(SOURCE_RULE, "图片读取失败");
+        }
+
+        List<Category> active = activeCategories();
+        List<Category> itemCats = filterCategories(active, false);
 
         long start = System.currentTimeMillis();
         String fallbackReason = null;
@@ -112,13 +119,14 @@ public class AiService {
             String catList = formatCategoryNames(itemCats);
             String system = """
                     你是校园二手交易平台的发布助手。根据图片和用户补充信息，输出严格紧凑的 JSON：
-                    {"title":"<=30字","description":"15-80字","categoryName":"从给定分类列表中选一个","condLevel":"NEW|LIKE_NEW|LIGHT_USED|HEAVY_USED","priceMin":整数或null,"priceMax":整数或null,"riskLevel":"SAFE|BLOCK","riskReason":"仅BLOCK时写简短原因"}
+                    {"isItem":true|false,"title":"<=30字","description":"15-80字","categoryName":"从给定分类列表中选一个","condLevel":"NEW|LIKE_NEW|LIGHT_USED|HEAVY_USED","priceMin":整数或null,"priceMax":整数或null,"riskLevel":"SAFE|BLOCK","riskReason":"仅BLOCK时写简短原因"}
                     规则：
-                    1. 只写图片可见内容与用户提供的信息，不编造品牌型号或瑕疵，不用表情与夸张词；
-                    2. categoryName 必须从给定分类列表中精确选取一个；
-                    3. priceMin/priceMax 为校园二手合理参考区间（正整数），拿不准填 null；
-                    4. 涉及违禁品（刀具、烟酒、药品、代写代考、刷课等）时 riskLevel="BLOCK" 并给简短 riskReason，否则 "SAFE" 且 riskReason=""；
-                    5. 只输出 JSON，不要输出其他任何字符。
+                    1. 先判断 isItem：图片是否是一件可转让的实物商品的照片。手机/电脑屏幕截图、聊天记录、网页、文档、海报、插画、风景、人物自拍、表情包、纯文字图、空白图一律 isItem=false；isItem=false 时 title/description/categoryName/condLevel/priceMin/priceMax 全填 null，riskLevel="SAFE"；
+                    2. 只写图片可见内容与用户提供的信息，不编造品牌型号或瑕疵，不用表情与夸张词；
+                    3. categoryName 必须从给定分类列表中精确选取一个；
+                    4. priceMin/priceMax 为校园二手合理参考区间（正整数），拿不准填 null；
+                    5. 涉及违禁品（刀具、烟酒、药品、代写代考、刷课等）时 riskLevel="BLOCK" 并给简短 riskReason，否则 "SAFE" 且 riskReason=""；
+                    6. 只输出 JSON，不要输出其他任何字符。
                     """;
             StringBuilder user = new StringBuilder();
             appendLine(user, "可选分类列表", catList);
@@ -129,11 +137,12 @@ public class AiService {
             appendLine(user, "用户草稿", titleDraft);
             user.append("请识别并输出结构化建议 JSON。");
 
-            String dataUrl = imageDataUrl(imageUrl);
-            String raw = dataUrl != null
-                    ? aiClient.chatWithImage(system, user.toString(), dataUrl)
-                    : aiClient.chat(system, user.toString());
+            String raw = aiClient.chatWithImage(system, user.toString(), dataUrl);
             JsonNode node = objectMapper.readTree(extractJson(raw));
+            if (!node.path("isItem").asBoolean(true)) {
+                writeLog(uid, SCENE_SUGGEST, (int) (System.currentTimeMillis() - start), true, false, NOT_ITEM_REASON);
+                return notRecognized(SOURCE_AI, NOT_ITEM_REASON);
+            }
 
             String title = clip(node.path("title").asText("").trim(), MAX_TITLE);
             String description = clip(node.path("description").asText("").trim(), MAX_DESCRIPTION);
@@ -156,7 +165,7 @@ public class AiService {
                 aiResult = new AiVO.SuggestResult(
                         title, description, outCatId, outCatName, resolvedCond,
                         priceRange[0], priceRange[1], riskLevel, riskReason,
-                        "AI", null, AiVO.DISCLAIMER);
+                        true, SOURCE_AI, null, AiVO.DISCLAIMER);
             }
         } catch (AiClient.AiException e) {
             log.warn("AI 闲置建议调用失败，降级模板 uid={} reason={}", uid, e.getMessage());
@@ -170,10 +179,7 @@ public class AiService {
         boolean fallback = aiResult == null;
         writeLog(uid, SCENE_SUGGEST, costMs, !fallback, fallback, fallbackReason);
 
-        if (fallback) {
-            return ruleSuggest(fallbackCat, categoryId, categoryName, titleDraft, fallbackCond, fallbackReason);
-        }
-        return aiResult;
+        return fallback ? notRecognized(SOURCE_RULE, fallbackReason) : aiResult;
     }
 
     public AiVO.WantedParseResult parseWanted(Long uid, String text, String kind) {
@@ -272,19 +278,11 @@ public class AiService {
         return new AiVO.QuotaResult(on, Math.max(0, limit - used), limit);
     }
 
-    private AiVO.SuggestResult ruleSuggest(Category cat, Integer fallbackCatId, String fallbackCatName,
-                                           String titleDraft, String condLevel, String reason) {
-        Integer outCatId = cat != null ? cat.getId() : fallbackCatId;
-        String outCatName = cat != null ? cat.getName() : fallbackCatName;
-        String displayCat = outCatName == null || outCatName.isBlank() ? "闲置物品" : outCatName;
-        String title = titleDraft == null || titleDraft.isBlank()
-                ? displayCat + " 闲置转让"
-                : clip(titleDraft.trim(), MAX_TITLE);
-        String description = "自用闲置，成色良好，校内面交优先，有需要可联系看细节。";
+    private static AiVO.SuggestResult notRecognized(String source, String reason) {
         return new AiVO.SuggestResult(
-                title, description, outCatId, outCatName, condLevel,
+                null, null, null, null, null,
                 null, null, RISK_SAFE, null,
-                "RULE", reason, AiVO.DISCLAIMER);
+                false, source, reason, AiVO.DISCLAIMER);
     }
 
     private AiVO.WantedParseResult ruleWanted(String text, String kind, List<Category> active, String reason) {

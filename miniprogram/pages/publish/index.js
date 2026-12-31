@@ -4,6 +4,8 @@ const app = getApp()
 
 const COND_LEVEL_NAMES = ['NEW', 'LIKE_NEW', 'LIGHT_USED', 'HEAVY_USED']
 const PHONE_RE = /^1[3-9]\d{9}$/
+const NOT_ITEM_NOTICE = '没能从这张图里识别出商品，它看起来不是商品实物照片。请手动填写标题和价格，或换一张实物图再识别'
+const AI_FAILED_NOTICE = 'AI 暂时无法识别这张图片，请手动填写标题和价格'
 
 function computeContactSummary(contact, hasPhone) {
   const c = contact || {}
@@ -41,6 +43,7 @@ function blankForm() {
     showMore: false,
     showContactEdit: false,
     aiStatusText: '',
+    aiNoticeText: '',
     aiPriceHints: [],
     aiRiskLevel: '',
     aiRiskReason: ''
@@ -232,6 +235,7 @@ Page({
     const patch = { images }
     if (!images.length) {
       patch.aiStatusText = ''
+      patch.aiNoticeText = ''
       patch.aiPriceHints = []
       patch.aiRiskLevel = ''
       patch.aiRiskReason = ''
@@ -313,7 +317,11 @@ Page({
         deliveryType: this.data.deliveryType,
         meetPlace: this.data.meetPlace
       })
-      const patch = {}
+      if (d.recognized === false) {
+        this.applyUnrecognized(d.source === 'AI' ? NOT_ITEM_NOTICE : AI_FAILED_NOTICE, d.source === 'AI')
+        return
+      }
+      const patch = { aiNoticeText: '' }
       this._aiFilled = this._aiFilled || { title: false, description: false }
       if (d.title && (!auto || !this.data.title.trim() || this._aiFilled.title)) {
         patch.title = String(d.title).slice(0, 30)
@@ -337,20 +345,28 @@ Page({
       patch.aiPriceHints = buildPriceHints(d.priceMin, d.priceMax)
       patch.aiRiskLevel = d.riskLevel || ''
       patch.aiRiskReason = d.riskReason || ''
-      patch.aiStatusText = d.source === 'AI' ? 'AI 已帮你填好信息，可直接微调' : '已按模板整理，可直接修改'
+      patch.aiStatusText = 'AI 已帮你填好信息，可直接微调'
       this.setData(patch)
       if (!auto) {
-        wx.showToast({ title: d.source === 'AI' ? 'AI 已更新' : '已按规则生成', icon: 'none' })
+        wx.showToast({ title: 'AI 已更新', icon: 'none' })
       }
     } catch (e) {
-      if (!auto) {
-        wx.showToast({ title: e.message || 'AI 识别失败，可直接手填', icon: 'none' })
-      } else {
-        this.setData({ aiStatusText: 'AI 暂不可用，直接填写即可发布' })
-      }
+      this.applyUnrecognized(e.code === 6002 ? (e.message || AI_FAILED_NOTICE) : AI_FAILED_NOTICE, false)
     } finally {
       this.setData({ aiSuggesting: false })
     }
+  },
+
+  applyUnrecognized(text, clearFilled) {
+    const patch = { aiNoticeText: text, aiStatusText: '', aiPriceHints: [], aiRiskLevel: '', aiRiskReason: '' }
+    if (clearFilled) {
+      const filled = this._aiFilled || {}
+      if (filled.title) patch.title = ''
+      if (filled.description) patch.description = ''
+      this._aiFilled = { title: false, description: false }
+    }
+    this.setData(patch)
+    wx.showToast({ title: '无法识别图片，请手动填写', icon: 'none', duration: 2500 })
   },
 
   /* ---------------- 提交 ---------------- */

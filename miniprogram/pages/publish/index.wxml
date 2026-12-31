@@ -66,8 +66,13 @@
             <text class="ai-status-text">AI 正在识图并整理信息…</text>
           </view>
           <view wx:elif="{{images.length && (!aiQuota || aiQuota.enabled !== false)}}" class="ai-status">
-            <text class="ai-status-text">{{aiStatusText || '已选照片，可一键让 AI 整理标题和参考价'}}</text>
+            <text class="ai-status-text">{{aiStatusText || (aiNoticeText ? '可换一张实物图后重新识别' : '已选照片，可一键让 AI 整理标题和参考价')}}</text>
             <text class="ai-retry" bindtap="onAiSuggest" aria-role="button">重新 AI 识别</text>
+          </view>
+
+          <view wx:if="{{aiNoticeText && !aiSuggesting}}" class="ai-notice-banner">
+            <text class="ai-notice-title">无法识别：</text>
+            <text>{{aiNoticeText}}</text>
           </view>
 
           <view wx:if="{{aiRiskLevel === 'BLOCK'}}" class="ai-risk-banner">

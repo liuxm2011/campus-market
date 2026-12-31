@@ -10,26 +10,34 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class AiRulesTest {
 
     private static final Long UID = 10L;
+
+    @TempDir
+    Path uploadDir;
 
     private AiClient aiClient;
     private AiLogMapper aiLogMapper;
@@ -39,7 +47,8 @@ class AiRulesTest {
     private AiService service;
 
     @BeforeEach
-    void setUp() {
+    void setUp() throws Exception {
+        Files.write(uploadDir.resolve("a.jpg"), new byte[]{1, 2, 3});
         aiClient = mock(AiClient.class);
         aiLogMapper = mock(AiLogMapper.class);
         categoryMapper = mock(CategoryMapper.class);
@@ -60,7 +69,7 @@ class AiRulesTest {
         ));
 
         service = new AiService(aiClient, aiLogMapper, categoryMapper, configService,
-                contentGuard, new ObjectMapper(), "/data/mk/upload", "/mk/upload/");
+                contentGuard, new ObjectMapper(), uploadDir.toString(), "/mk/upload/");
     }
 
     private static Category cat(int id, String name) {
@@ -88,15 +97,16 @@ class AiRulesTest {
     @Test
     @DisplayName("publishSuggest 正常返回结构化字段：分类、成色、价格区间与 SAFE")
     void publishSuggestStructuredFields() {
-        when(aiClient.chat(anyString(), anyString())).thenReturn("""
+        when(aiClient.chatWithImage(anyString(), anyString(), anyString())).thenReturn("""
                 ```json
-                {"title":"九成新索尼降噪耳机","description":"自用半年，功能完好无磕碰，附充电线。","categoryName":"数码电子","condLevel":"LIKE_NEW","priceMin":600,"priceMax":750,"riskLevel":"SAFE","riskReason":""}
+                {"isItem":true,"title":"九成新索尼降噪耳机","description":"自用半年，功能完好无磕碰，附充电线。","categoryName":"数码电子","condLevel":"LIKE_NEW","priceMin":600,"priceMax":750,"riskLevel":"SAFE","riskReason":""}
                 ```""");
 
-        AiVO.SuggestResult res = service.publishSuggest(UID, "/mk/upload/nonexistent.jpg",
+        AiVO.SuggestResult res = service.publishSuggest(UID, "/mk/upload/a.jpg",
                 null, null, null, null, "MEET", "图书馆");
 
         assertEquals("AI", res.source());
+        assertTrue(res.recognized());
         assertEquals("九成新索尼降噪耳机", res.title());
         assertEquals(2, res.categoryId());
         assertEquals("数码电子", res.categoryName());
@@ -112,8 +122,8 @@ class AiRulesTest {
     @Test
     @DisplayName("publishSuggest 命中 ContentGuard 时返回 BLOCK 且不回显敏感词")
     void publishSuggestRiskBlockDoesNotEchoSensitiveWords() {
-        when(aiClient.chat(anyString(), anyString())).thenReturn("""
-                {"title":"代写毕业论文","description":"专业代写","categoryName":"其他","condLevel":"NEW","priceMin":200,"priceMax":500,"riskLevel":"SAFE","riskReason":""}
+        when(aiClient.chatWithImage(anyString(), anyString(), anyString())).thenReturn("""
+                {"isItem":true,"title":"代写毕业论文","description":"专业代写","categoryName":"其他","condLevel":"NEW","priceMin":200,"priceMax":500,"riskLevel":"SAFE","riskReason":""}
                 """);
         when(contentGuard.scan(any(String[].class))).thenReturn(List.of("代写论文"));
 
@@ -127,22 +137,70 @@ class AiRulesTest {
     }
 
     @Test
-    @DisplayName("publishSuggest 调用异常时降级 RULE 且 riskLevel=SAFE，不阻断发布")
+    @DisplayName("publishSuggest 调用异常时降级 RULE：不预填任何内容，recognized=false，不阻断发布")
     void publishSuggestFallbackToRule() {
-        when(aiClient.chat(anyString(), anyString())).thenThrow(new AiClient.AiException("timeout"));
+        when(aiClient.chatWithImage(anyString(), anyString(), anyString()))
+                .thenThrow(new AiClient.AiException("timeout"));
 
         AiVO.SuggestResult res = service.publishSuggest(UID, "/mk/upload/a.jpg",
                 null, null, "二手台灯", null, null, null);
 
         assertEquals("RULE", res.source());
+        assertFalse(res.recognized());
         assertEquals("SAFE", res.riskLevel());
-        assertEquals("二手台灯", res.title());
-        assertEquals(3, res.categoryId());
-        assertEquals("其他", res.categoryName());
-        assertEquals("LIKE_NEW", res.condLevel());
+        assertNull(res.title());
+        assertNull(res.description());
+        assertNull(res.categoryId());
+        assertNull(res.condLevel());
         assertNull(res.priceMin());
-        assertNull(res.priceMax());
         assertNotNull(res.fallbackReason());
+    }
+
+    @Test
+    @DisplayName("publishSuggest 截图等非商品图：recognized=false 且不预填，仍记一次成功调用")
+    void publishSuggestNotAnItem() {
+        when(aiClient.chatWithImage(anyString(), anyString(), anyString())).thenReturn("""
+                {"isItem":false,"title":null,"description":null,"categoryName":null,"condLevel":null,"priceMin":null,"priceMax":null,"riskLevel":"SAFE","riskReason":""}
+                """);
+
+        AiVO.SuggestResult res = service.publishSuggest(UID, "/mk/upload/a.jpg",
+                2, "数码电子", "手写草稿标题", "LIKE_NEW", null, null);
+
+        assertEquals("AI", res.source());
+        assertFalse(res.recognized());
+        assertNull(res.title());
+        assertNull(res.description());
+        assertNull(res.categoryId());
+        assertNull(res.priceMin());
+        assertEquals("SAFE", res.riskLevel());
+        assertNotNull(res.fallbackReason());
+        verify(aiLogMapper).insert(any(AiLog.class));
+    }
+
+    @Test
+    @DisplayName("publishSuggest 图片读不到时不调模型、不编造内容、不消耗额度")
+    void publishSuggestUnreadableImageSkipsModel() {
+        AiVO.SuggestResult res = service.publishSuggest(UID, "/mk/upload/missing.jpg",
+                null, null, null, null, null, null);
+
+        assertEquals("RULE", res.source());
+        assertFalse(res.recognized());
+        assertNull(res.title());
+        verify(aiClient, never()).chatWithImage(anyString(), anyString(), anyString());
+        verify(aiLogMapper, never()).insert(any(AiLog.class));
+    }
+
+    @Test
+    @DisplayName("publishSuggest AI 总开关关闭时 recognized=false，不调模型")
+    void publishSuggestDisabled() {
+        when(configService.getBool(anyString(), anyBoolean())).thenReturn(false);
+
+        AiVO.SuggestResult res = service.publishSuggest(UID, "/mk/upload/a.jpg",
+                null, null, null, null, null, null);
+
+        assertEquals("RULE", res.source());
+        assertFalse(res.recognized());
+        verify(aiClient, never()).chatWithImage(anyString(), anyString(), anyString());
     }
 
     @Test

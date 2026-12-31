@@ -196,6 +196,7 @@ export function resolveDemoRequest(method, path, query, authorization, body = {}
       priceMax: 35,
       riskLevel: 'PASS',
       riskReason: '',
+      recognized: true,
       source: 'RULE',
       fallbackReason: 'DEMO',
       disclaimer: 'AI 建议仅供参考，请按实物核对'

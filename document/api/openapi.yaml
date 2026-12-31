@@ -2198,10 +2198,16 @@ components:
     AiSuggestResp:
       type: object
       properties:
-        title: { type: string }
-        description: { type: string }
-        categoryId: { type: integer }
-        categoryName: { type: string }
+        recognized: { type: boolean, description: false 时下列预填字段全为 null，前端提示无法识别并让用户手填 }
+        title: { type: string, nullable: true }
+        description: { type: string, nullable: true }
+        categoryId: { type: integer, nullable: true }
+        categoryName: { type: string, nullable: true }
+        condLevel: { type: string, nullable: true, enum: [NEW, LIKE_NEW, LIGHT_USED, HEAVY_USED] }
+        priceMin: { type: integer, nullable: true }
+        priceMax: { type: integer, nullable: true }
+        riskLevel: { type: string, enum: [SAFE, BLOCK] }
+        riskReason: { type: string, nullable: true }
         source: { type: string, enum: [AI, RULE] }
         fallbackReason: { type: string, nullable: true }
         disclaimer: { type: string, example: AI 生成，请核对后发布 }

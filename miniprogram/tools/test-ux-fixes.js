@@ -295,6 +295,7 @@ test('publish V1: 首图自动 AI 识别预填并缓存上传，面议提交 0 �
           priceMin: 12,
           priceMax: 20,
           riskLevel: 'SAFE',
+          recognized: true,
           source: 'AI'
         }
       }
@@ -389,4 +390,74 @@ test('publish-wanted V1: 一句话 AI 智能整理与空预算面议直接发布
   } finally {
     global.setTimeout = origSetTimeout
   }
+})
+
+function setupPublishWithAi(aiReply) {
+  const ctx = boot({
+    respond: (method, path) => {
+      if (path === '/categories') return [{ id: 2, name: '教材' }, { id: 9, name: '其他' }]
+      if (path === '/user/me') return { hasPhone: true }
+      if (path === '/ai/publish-suggest') return aiReply()
+      return {}
+    }
+  })
+  global.wx.uploadFile = o => o.success({ data: JSON.stringify({ code: 0, data: { url: '/mk/upload/shot.jpg' } }) })
+  global.wx.chooseMedia = o => o.success({ tempFiles: [{ tempFilePath: 'wxfile://shot.jpg' }] })
+  const page = loadPage('../pages/publish/index')
+  page.onLoad({})
+  return { ...ctx, page }
+}
+
+test('publish V1: 截图等非商品图提示无法识别，不预填，已有 AI 预填内容被清掉，手填内容保留', async () => {
+  const itemReply = {
+    title: '黑色头戴式耳机', description: '外观完好', categoryId: 2, categoryName: '教材',
+    condLevel: 'LIKE_NEW', priceMin: 50, priceMax: 150, riskLevel: 'SAFE', recognized: true, source: 'AI'
+  }
+  const notItemReply = {
+    title: null, description: null, categoryId: null, categoryName: null, condLevel: null,
+    priceMin: null, priceMax: null, riskLevel: 'SAFE', recognized: false, source: 'AI',
+    fallbackReason: '图片不是可转让的商品实物'
+  }
+  let reply = notItemReply
+  const { page, log } = setupPublishWithAi(() => reply)
+  await flush()
+  page.openProductForm()
+
+  page.choose()
+  await flush()
+  await flush()
+  assert.equal(page.data.title, '')
+  assert.equal(page.data.catIndex, -1)
+  assert.deepEqual(page.data.aiPriceHints, [])
+  assert.match(page.data.aiNoticeText, /不是商品实物/)
+  assert.ok(log.toasts.includes('无法识别图片，请手动填写'))
+
+  reply = itemReply
+  await page.runAiSuggest({ auto: false })
+  assert.equal(page.data.title, '黑色头戴式耳机')
+  assert.equal(page.data.aiNoticeText, '')
+
+  reply = notItemReply
+  await page.runAiSuggest({ auto: false })
+  assert.equal(page.data.title, '', 'AI 预填的标题要随着识别失败被清掉，避免留下误导内容')
+  assert.match(page.data.aiNoticeText, /不是商品实物/)
+
+  page.onTitle({ detail: { value: '我自己写的标题' } })
+  await page.runAiSuggest({ auto: false })
+  assert.equal(page.data.title, '我自己写的标题', '用户手填内容不能被清掉')
+})
+
+test('publish V1: AI 服务不可用或超额时提示无法识别，保留手填，不阻断发布', async () => {
+  let fail = true
+  const { page } = setupPublishWithAi(() => (fail ? { __fail: true } : {}))
+  await flush()
+  page.openProductForm()
+  page.onTitle({ detail: { value: '手写标题' } })
+
+  page.choose()
+  await flush()
+  await flush()
+  assert.match(page.data.aiNoticeText, /暂时无法识别/)
+  assert.equal(page.data.title, '手写标题')
+  assert.equal(page.data.aiSuggesting, false)
 })

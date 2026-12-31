@@ -13,6 +13,7 @@ public final class AiVO {
             String condLevel,
             Integer priceMin, Integer priceMax,
             String riskLevel, String riskReason,
+            boolean recognized,
             String source, String fallbackReason, String disclaimer
     ) {
     }

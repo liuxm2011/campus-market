@@ -132,6 +132,17 @@
   line-height: 1.45;
 }
 .ai-risk-title { font-weight: 750; }
+.ai-notice-banner {
+  margin-top: 14rpx;
+  padding: 14rpx 18rpx;
+  border-radius: 12rpx;
+  background: #FFF3D6;
+  border: 1px solid #E9C677;
+  color: var(--primary-deep);
+  font-size: 24rpx;
+  line-height: 1.45;
+}
+.ai-notice-title { font-weight: 750; }
 
 .quick-desc { height: 112rpx; margin-top: 14rpx; }
 

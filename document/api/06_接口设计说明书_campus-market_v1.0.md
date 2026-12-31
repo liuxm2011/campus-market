@@ -1039,7 +1039,7 @@ POST /upload/image      Content-Type: multipart/form-data      field: file
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| `imageUrl` | string | 是 | 必须先上传的**相对路径**（`/mk/upload/...`）。服务端从 `cm.upload.base-dir` 读同一文件转 base64 内联给多模态模型**真识图**；路径不在上传前缀内/文件不存在则退回纯文本生成 |
+| `imageUrl` | string | 是 | 必须先上传的**相对路径**（`/mk/upload/...`）。服务端从 `cm.upload.base-dir` 读同一文件转 base64 内联给多模态模型**真识图**；路径不在上传前缀内/文件读不到则**不调模型**，直接返回 `recognized=false`（不再退回纯文本生成，避免凭空编造） |
 | `categoryId` | int | 否 | 已知分类则提升准确率 |
 | `categoryName` | string | 否 | 分类中文名，写进 prompt（`categoryId` 不下发给模型） |
 | `titleDraft` | string | 否 | 用户已输入的标题 |
@@ -1049,13 +1049,17 @@ POST /upload/image      Content-Type: multipart/form-data      field: file
 
 ```json
 { "title": "九成新《高等数学》同济第七版 上册", "description": "自用一学期，...",
-  "categoryId": 1, "categoryName": "教材书籍",
-  "source": "AI", "fallbackReason": null, "disclaimer": "AI 生成，请核对后发布" }
+  "categoryId": 1, "categoryName": "教材书籍", "condLevel": "LIKE_NEW",
+  "priceMin": 12, "priceMax": 25, "riskLevel": "SAFE", "riskReason": null,
+  "recognized": true, "source": "AI", "fallbackReason": null, "disclaimer": "AI 生成，请核对后发布" }
 ```
 
-- 模型 `doubao-seed-2-1-lite-260915`（Coding Plan，`thinking.type=disabled`）：纯文本约 1.2s、带图约 3.2s；请求超时 **12s**（`AI_TIMEOUT_MS` 可配）。失败/超时/未配 key → `source=RULE` + `fallbackReason`，**仍返回 200 + 模板文案**（FR-1003：任何情况不阻断发布）。
+- **`recognized`（V1.1 新增，必有）**：`true` 才表示 `title/description/categoryId/condLevel/priceMin/priceMax` 可用于预填；`false` 时这些字段全为 `null`，`riskLevel=SAFE`，小程序必须提示「无法识别上传的图片，请手动填写」且**不得预填模板文案**。
+  - `recognized=false` + `source=AI`：模型判断图片不是可转让的商品实物（屏幕截图、聊天记录、文档、海报、插画、风景、人物自拍等），`fallbackReason=图片不是可转让的商品实物`，记一次成功调用。
+  - `recognized=false` + `source=RULE`：AI 不可用（总开关关闭/超时/调用失败/解析失败/返回不完整/图片读取失败），`fallbackReason` 为原因；图片读取失败与总开关关闭不调模型也不写 `ct_ai_log`/不占额度。
+- 模型 `doubao-seed-2.0-mini`（Coding Plan，`thinking.type=disabled`）：纯文本约 0.8s、带图约 1.5s；请求超时 **12s**（`AI_TIMEOUT_MS` 可配）。**任何失败都仍返回 200**（FR-1003：不阻断发布），用户手填后可直接发布。
 - 长度口径：标题 ≤40 字、描述 30-150 字；**超长只截断不丢弃**（旧实现超长即整条降级模板，用户体感「AI 写了句废话」）。
-- 输出做违禁词校验（FR-1005），命中则降级为模板。
+- 输出做违禁词校验（FR-1005），命中返回 `riskLevel=BLOCK`（不回显敏感词）。
 - 每日 20 次（`6002`）；写 `ct_ai_log`（耗时为 0 的降级也记，`fallback=1`）。
 
 错误：`6001` `6002` `6003`
