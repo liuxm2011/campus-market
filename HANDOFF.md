@@ -6,13 +6,13 @@
 
 | 项目 | 当前状态 |
 | --- | --- |
-| 分支与提交 | `main`（已与 `origin/main` 同步；最新业务代码 `376f8c0`，发布记录 `0476ee0`） |
+| 分支与提交 | `main`（已与 `origin/main` 同步；最新业务代码 `70aff5b`） |
 | 业务模式 | 纯信息撮合 v2.0（已移除在线交易、订单、退款、结算域），极简 AI 发布 V1 |
 | 学校模式 | **单校默认模式**（`mk.school.multi_enabled=0`，`mk.school.default_name=萍乡学院`，线上 `id=688`）。后台把 `mk.school.multi_enabled` 改为 `1` 即可免发版恢复选校页 |
 | 登录与手机号 | **新老用户 1 次点击微信一键登录**（未勾协议弹确认框「同意并登录」直通，取消登录页强制第二步绑手机号）。手机号门槛仅保留在发布闲置/求购提交时（`?mode=phone`，暂不绑定不清空登录态） |
-| 小程序皮肤 | 营地篝火（`campfire`）17/17 页全覆盖，4 项自定义底栏；`miniprogram/assets/campfire/` 全部 11 张运行图已转为压缩 `.png` 并加入 `packOptions.include` |
+| 小程序皮肤 | 营地篝火（`campfire`）17/17 页全覆盖，4 项自定义底栏；`miniprogram/assets/campfire/` 全部 12 张运行图（含新增 `empty-search.png`）均为压缩 `.png` 并加入 `packOptions.include` |
 | 生产服务器 | SSH 别名 `campus-market`（`root@101.37.78.97`，专用密钥 `~/.ssh/campus_market_ed25519`），部署目录 `/opt/campus-market` |
-| 线上服务状态 | `mk-backend`、`mk-mysql`、`mk-redis` 均运行且健康，宿主 `nginx` 为 `active`；对外接口 `https://hyfastservice.com/mk/api` |
+| 线上服务状态 | `mk-backend`、`mk-mysql`、`mk-redis` 均运行且健康，宿主 `nginx` 为 `active`；对外接口 `https://hyfastservice.com/mk/api`；生产 `AI_MODEL` 已切换为 `doubao-seed-2.0-mini` |
 | 数据库迁移 | Flyway 已执行至 **`V15`**（`V14` 放宽售价 `>=0` 与预算可空；`V15` 单校默认模式配置），`ct_config` 共 37 个键 |
 | 线上运行包 | 已部署 commit `376f8c0`（`/opt/campus-market/jar/campus-market.jar`，旧包已备份） |
 
@@ -37,12 +37,19 @@
 
 ## 待办与未决项
 
-- [ ] **小程序体验版上传与真机验收**：在微信开发者工具上传包含 `376f8c0` 的新版体验版，关闭调试模式真机复测：冷启动直进萍乡学院、1 次点击微信登录、发布面议（0 元）、找同学点相关闲置跳转无乱码、私信发单字符 `?`、iOS 底栏图标与 Logo 显示。
-- [ ] **核对生产 AI 模型配置**：服务器 `/opt/campus-market/.env` 中 `AI_API_KEY` 已配置，但 `AI_MODEL` 当前仍为 `doubao-seed-2-1-lite-260915`（代码默认及实测推荐 `doubao-seed-2.0-mini`），确认是否需要切换并重建容器。
-- [ ] **补齐无结果插画**：搜索页与选校页无结果状态待补营地篝火专用「找不到」插画。
+- [ ] **真机体验版验收**：小程序版本 **`2.1.0`**（commit `70aff5b`，762.1 KB）已上传至微信公众平台；请在后台选为体验版并在真机关闭调试模式复测：冷启动直进萍乡学院、1 次点击微信登录、发布面议（0 元）、找同学点相关闲置跳转无乱码、私信发单字符 `?`、搜索/选校无结果「找不到」插画、iOS 底栏图标与 Logo 显示。
+- [ ] **修复 `selfcheck.py` 模板字面量误报**：`miniprogram/tools/selfcheck.py` 对 `pages/search/index${query}` 报未注册跳转目标（非代码 Bug，待放宽静态校验正则）。
 - [ ] **提审前替换订阅模板 ID**：将 `miniprogram/utils/config.js` 的 `SUBSCRIBE_TMPL_PRICE_DROP` 替换为正式模板 ID。
 
 ## 变更交接日志（按时间倒序）
+
+### 2026-12-31 · `70aff5b`（及本次文档更新） · 生产 `AI_MODEL` 切换、补齐「找不到」插画并上传小程序 `2.1.0`
+
+- **生产 AI 模型切换**：在 `campus-market` 实测 `doubao-seed-2-1-lite-260915` 耗时 `1.05s`、`doubao-seed-2.0-mini` 耗时 `0.44s`（均 HTTP 200）；备份 `/opt/campus-market/.env` 后将 `AI_MODEL` 切换为 `doubao-seed-2.0-mini` 并以 `docker rm -f mk-backend && docker-compose up -d --no-deps backend` 重建容器，容器 `healthy`（启动 `9.68s`），`printenv AI_MODEL` 确认生效，`/mk/api/health` 与 `/mk/api/configs/public` 正常。
+- **营地篝火「找不到」插画**：生成透明底 RGBA 母图 `design/xiaoduangong/themes/campfire-art/empty-search.png`（`1152×864`，1.67 MB）与压缩透明索引色运行图 `miniprogram/assets/campfire/empty-search.png`（`342×257`，13.5 KB），接入 `pages/search/index.wxml` 与 `pages/school-select/index.wxml`（补 `.empty-illustration` 样式），同步更新 `skin-manifest.json` 与 `image-prompts.txt`。
+- **验证与上传**：`check-miniapp-skin.js --theme campfire --complete`（17/17）、`check-wxml-fields.js`（7 页）、`check-cross-refs.js`（0 错误）及全部 7 套 `miniprogram/tools/test-*.js`（92 项断言）通过；注：`selfcheck.py` 存在既有模板字面量误报 `pages/search/index${query}`。已通过微信开发者工具 CLI 上传小程序版本 **`2.1.0`**（AppID `wx58e0b2c3308470af`，包体积 `762.1 KB`）。
+- **关键文件**：`design/xiaoduangong/themes/campfire-art/empty-search.png`、`miniprogram/assets/campfire/empty-search.png`、`design/xiaoduangong/themes/skin-manifest.json`、`miniprogram/pages/search/index.wxml`、`miniprogram/pages/school-select/`、`HANDOFF.md`、`Task.md`。
+- **线上状态**：后端 `AI_MODEL=doubao-seed-2.0-mini` 已生效；小程序 `2.1.0` 已上传待设体验版并真机复测。
 
 ### 2026-12-31 · 本次提交 · 在 AGENTS.md 补充 Notion MCP 资料查询指引
 
