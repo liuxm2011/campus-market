@@ -31,9 +31,13 @@ Page({
     this.setData({ loading: true, error: false })
     return api.get(`/wanted/${this.data.id}`).then(w => {
       const isSkill = isSkillCategory(w.categoryName)
+      const publisher = w.publisher
+        ? { ...w.publisher, avatar: w.publisher.avatar ? imgUrl(w.publisher.avatar) : '' }
+        : null
       this.setData({
         w: {
           ...w,
+          publisher,
           isSkill,
           budgetText: formatWantedBudget(w),
           canRepublish: (w.actions || []).includes('REPUBLISH'),

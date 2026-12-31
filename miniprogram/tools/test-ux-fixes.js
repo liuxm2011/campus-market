@@ -597,3 +597,33 @@ test('request.js：解析后端 1001 平铺 data 字段校验错误', async () =
     err => err.code === 1001 && err.message === '留言内容 1-200 字'
   )
 })
+
+test('wanted-detail：发布者相对路径头像经 imgUrl 补全域名', async () => {
+  boot()
+  global.wx.request = o => {
+    const url = o.url || ''
+    if (url.includes('/wanted/113')) {
+      o.success({
+        statusCode: 200,
+        data: {
+          code: 0,
+          data: {
+            id: '113',
+            categoryId: 25,
+            categoryName: '服务',
+            title: '测试需求',
+            publisher: { id: 1, nickname: '晚安月亮岛', avatar: '/mk/upload/seed/coldstart/avatar-06.jpg' },
+            actions: []
+          }
+        }
+      })
+      return
+    }
+    o.success({ statusCode: 200, data: { code: 0, data: { list: [] } } })
+  }
+  const wd = loadPage('../pages/wanted-detail/index')
+  wd.setData({ id: '113' })
+  const config = require('../utils/config')
+  await wd.load()
+  assert.equal(wd.data.w.publisher.avatar, config.IMG_BASE + '/mk/upload/seed/coldstart/avatar-06.jpg')
+})

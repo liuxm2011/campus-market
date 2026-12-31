@@ -44,7 +44,14 @@
 
 ## 变更交接日志（按时间倒序）
 
-### 2026-12-31 · 本次提交 · 萍乡学院冷启动数据与 46 张实拍风图片上线
+### 2026-12-31 · 本次提交 · 修复需求详情页发布者头像未走 `imgUrl` 导致加载失败
+
+- **问题现象**：查看「找同学」详情页时，报错 `/Desktop/campus-market/miniprogram/mk/upload/seed/coldstart/avatar-06.jpg` 无法加载。
+- **根因**：线上 `/mk/upload/seed/coldstart/avatar-06.jpg` 实际已存在（`HTTP 200 image/jpeg`）；但 `miniprogram/pages/wanted-detail/index.js` 未将 `w.publisher.avatar` 经过 `imgUrl()` 补全域名，导致模拟器把相对路径当成本地包内路径。全站 `<image src=>` 排查确认其余动态图片（含 `product-detail` 的 `sellerAvatar` / `peerAvatar` / `images`）均已正确调用 `imgUrl()`。
+- **修复与验证**：`wanted-detail/index.js` 对 `publisher.avatar` 调用 `imgUrl()`；`test-ux-fixes.js` 新增对应回归用例（17/17 通过），`check-miniapp-skin.js --theme campfire --complete`、`check-cross-refs.js` 通过。
+- **线上状态**：源码已修复推送；小程序体验版 `2.1.0` 待重新上传新版以包含本修复。
+
+### 2026-12-31 · `b1545c4` · 萍乡学院冷启动数据与 46 张实拍风图片上线
 
 - **图片压缩与上传**：将用户提供的 `/Users/liuxiangmiao/Desktop/image` 共 46 张图片（36 张 `1152×864` 商品/服务图 + 10 张 `1024×1024` 头像）压缩为 `960×720`（Q82）/ `320×320`（Q85）渐进式 JPG，总计 **`30.37 MB → 4.16 MB`**，上传至服务器 `/opt/campus-market/data/upload/seed/coldstart/`（对外 `/mk/upload/seed/coldstart/*.jpg`）。
 - **幂等灌库**：新增 [seed_pingxiang_coldstart_20261231.sql](sql/seed_pingxiang_coldstart_20261231.sql)（含一键清理 SQL，种子账号以 `openid LIKE 'coldstart_px_%'` 标记，不含真实手机/微信/QQ）；线上执行新增 **10 位种子同学 + 36 件商品/服务 + 36 条图片记录 + 14 条「找同学」需求**（含面议 `price=0.00` 及 `budget_max=NULL` 预算面议样本，发布时间自然错开近 6 天）。
