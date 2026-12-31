@@ -12,7 +12,7 @@
 | 登录与手机号 | **新老用户 1 次点击微信一键登录**（未勾协议弹确认框「同意并登录」直通，取消登录页强制第二步绑手机号）。手机号门槛仅保留在发布闲置/求购提交时（`?mode=phone`，暂不绑定不清空登录态） |
 | 小程序皮肤 | 营地篝火（`campfire`）17/17 页全覆盖，4 项自定义底栏；`miniprogram/assets/campfire/` 全部 12 张运行图（含新增 `empty-search.png`）均为压缩 `.png` 并加入 `packOptions.include` |
 | 生产服务器 | SSH 别名 `campus-market`（`root@101.37.78.97`，专用密钥 `~/.ssh/campus_market_ed25519`），部署目录 `/opt/campus-market` |
-| 线上服务状态 | `mk-backend`、`mk-mysql`、`mk-redis` 均运行且健康，宿主 `nginx` 为 `active`；对外接口 `https://hyfastservice.com/mk/api`；生产 `AI_MODEL` 已切换为 `doubao-seed-2.0-mini` |
+| 线上服务状态 | `mk-backend`、`mk-mysql`、`mk-redis` 均运行且健康，宿主 `nginx` 为 `active`；对外接口 `https://hyfastservice.com/mk/api`；生产 `AI_MODEL` 已切换为 `doubao-seed-2.0-mini`；萍乡学院（`id=688`）冷启动种子已灌入（57 件在售商品/服务、14 条有效需求） |
 | 数据库迁移 | Flyway 已执行至 **`V15`**（`V14` 放宽售价 `>=0` 与预算可空；`V15` 单校默认模式配置），`ct_config` 共 37 个键 |
 | 线上运行包 | 已部署 commit `376f8c0`（`/opt/campus-market/jar/campus-market.jar`，旧包已备份） |
 
@@ -43,6 +43,14 @@
 - [ ] **生产联系方式密钥独立配置**：生产启动日志提示未显式配置 `cm.crypto.contact-key`（目前由 JWT 密钥派生）；后续更换 JWT 密钥前建议在 `.env` 显式配置独立 `MK_CONTACT_KEY`。
 
 ## 变更交接日志（按时间倒序）
+
+### 2026-12-31 · 本次提交 · 萍乡学院冷启动数据与 46 张实拍风图片上线
+
+- **图片压缩与上传**：将用户提供的 `/Users/liuxiangmiao/Desktop/image` 共 46 张图片（36 张 `1152×864` 商品/服务图 + 10 张 `1024×1024` 头像）压缩为 `960×720`（Q82）/ `320×320`（Q85）渐进式 JPG，总计 **`30.37 MB → 4.16 MB`**，上传至服务器 `/opt/campus-market/data/upload/seed/coldstart/`（对外 `/mk/upload/seed/coldstart/*.jpg`）。
+- **幂等灌库**：新增 [seed_pingxiang_coldstart_20261231.sql](sql/seed_pingxiang_coldstart_20261231.sql)（含一键清理 SQL，种子账号以 `openid LIKE 'coldstart_px_%'` 标记，不含真实手机/微信/QQ）；线上执行新增 **10 位种子同学 + 36 件商品/服务 + 36 条图片记录 + 14 条「找同学」需求**（含面议 `price=0.00` 及 `budget_max=NULL` 预算面议样本，发布时间自然错开近 6 天）。
+- **线上验收**：全校在售规模达 **57 件**（服务 8 / 跑腿 4 / 数码 8 / 图书 7 / 生活 9 / 美妆 6 / 宿舍好物 8 / 其他 7），有效需求 **14 条**；抽检 `products`、`products/88541`、`wanted`、`categoryId=10` 均正常返回，**46/46 张公网 HTTPS 图片 HEAD 校验均为 `200 image/jpeg`**。
+- **关键文件**：`sql/seed_pingxiang_coldstart_20261231.sql`、`HANDOFF.md`、`Task.md`。
+- **线上状态**：已生效。
 
 ### 2026-12-31 · `9ff0651` · 模拟器支持 `remote=1` 直连线上服务器后端（已验证可见数据）
 
