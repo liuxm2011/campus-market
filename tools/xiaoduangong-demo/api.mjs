@@ -6,7 +6,8 @@ import {
 const tokenPrefix = 'xiaoduangong-demo-'
 const publicConfig = {
   contactPhone: '', contactEmail: '', agreementVersion: 'v1.0', agreementUrl: '', privacyUrl: '',
-  aiEnabled: true, wantedExpireDays: 15
+  aiEnabled: true, wantedExpireDays: 15,
+  multiSchoolEnabled: true, defaultSchool: { id: 4, name: '萍乡学院', shortName: '萍院' }
 }
 const demo = newFixtures()
 const { products, wanted, favorites, notices, subscriptions } = demo

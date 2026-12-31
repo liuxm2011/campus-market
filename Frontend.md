@@ -45,9 +45,14 @@
 - **我的发布（`my-listings`）**：移除「交易中」筛选与「查看订单」，新增「标记已售出（`POST /products/{id}/sold`）」「重新上架」与带品牌封面的 `open-type="share"` 转发，同时保留「闲置 / 需求」双列表与技能分类区分。
 - **小短弓「营地篝火」皮肤与演示模式**：全部 17 页完成 `campfire` 接入与 4 项底栏收口（「通知」升级为标准二级页），`node tools/check-miniapp-skin.js --theme campfire --complete` 校验通过。
 - **极简发布 V1（2026-12-31，对接 `doubao-seed-2.0-mini` 关思考多模态）**：
-  - 「出闲置」（`pages/publish`）改为照片置顶 + 首图自动调用 `POST /ai/publish-suggest` 预填标题、简短说明、分类、成色与参考价胶囊 + 支持「面议」（提交 `price: 0`）+ 折叠「更多信息」与单行联系方式确认条，首图上传 URL 缓存避免重复上传。AI 返回 `recognized=false`（截图/文档等非商品图，或 AI 不可用）时展示「无法识别」横幅与 toast，不预填、清掉此前 AI 预填内容、保留用户手填，用户可直接手填发布或换图重新识别。
+  - 「出闲置」（`pages/publish`）改为照片置顶 + 首图自动调用 `POST /ai/publish-suggest` 预填标题、简短说明、分类、成色与参考价胶囊 + 支持「面议」（提交 `price: '0'`）+ 折叠「更多信息」与单行联系方式确认条，首图上传 URL 缓存避免重复上传。AI 返回 `recognized=false`（截图/文档等非商品图，或 AI 不可用）时展示「无法识别」横幅与 toast，不预填、清掉此前 AI 预填内容、保留用户手填，用户可直接手填发布或换图重新识别。
   - 「找物品 / 找人帮忙」（`pages/publish-wanted`）改为场景胶囊 + 一句话大文本框 + `POST /ai/wanted-parse` 智能整理 + 折叠细节，预算上限可空（显示「预算面议」），未点 AI 也可直接发布。
   - 全站列表与详情页（`home`、`search`、`product-detail`、`my-listings`、`favorites`、`wanted-detail`）统一适配 `price <= 0` 显示「面议」、空预算显示「预算面议」。
+- **单校默认模式与 1 次点击登录（2026-12-31，V15）**：
+  - 后端通过 `ct_config` 的 `mk.school.multi_enabled`（默认 `0`）与 `mk.school.default_name`（默认 `萍乡学院`）控制单校/多校模式，由 `GET /configs/public` 下发 `multiSchoolEnabled` 与 `defaultSchool`，免发版切换。
+  - 小程序冷启动通过 `app.ensurePublicConfig()` 自动对齐默认校（游客直写本地，已登录自动 `PUT /user/school` 换签 token），不再弹出 1365 校列表；首页、我的、设置页在单校模式下收起切校箭头并禁用跳页，保留 `pages/school-select/index` 供日后开启多校开关时自动恢复。
+  - `pages/login/index` 实现新老用户 1 次点击微信一键登录（未勾协议时弹标准确认框「同意并登录」直通，登录不再强制进第二步绑手机号）；手机号绑定门槛延后至发布闲置与发布求购提交时（`requireLogin(action, { requirePhone: true })` 跳 `/pages/login/index?mode=phone`，暂不绑定保留登录态）。
+  - `utils/request.js` 的 `handleBody` 兼容读取 `GlobalExceptionHandler` 平铺 `code=1001` 的 `data` 字段校验错误文案。
 
 ## 历史记录：收款授权（已于 v2.0 下线）
 

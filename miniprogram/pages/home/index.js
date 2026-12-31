@@ -27,6 +27,7 @@ const PUSH_GUARD_MS = 1000
 Page({
   data: {
     schoolName: '',
+    multiSchoolEnabled: true,
     wantedNewCount: 0,
     wantedPreview: null,
     demoMode: false,
@@ -53,7 +54,10 @@ Page({
       // S7：未读数统一走 tab-bar 自身的 syncUnread（登录态才拉，幂等静默）
       Promise.resolve(this.getTabBar().syncUnread()).then(unread => this.setData({ unread: unread || 0 }))
     }
-    // v1.2：游客可浏览——学校取本地缓存（游客选校/登录选校共用），没选过才引导去选校页
+    const hasConfigApi = typeof app.ensurePublicConfig === 'function' && !app.globalData.demoMode
+    const multiSchoolEnabled = typeof app.isMultiSchoolEnabled === 'function' ? app.isMultiSchoolEnabled() : true
+    this.setData({ multiSchoolEnabled })
+    // v1.2：游客可浏览——学校取本地缓存（游客选校/登录选校共用），没选过先同步公共配置
     const school = app.globalData.school
     // 「是否已选校」必须判 id + name 双有效：脏对象（{id} / {} / 非对象）既显示不出校名，
     // 又会让 `if (!school)` 判真而不回落选校页 —— 这正是「选了学校仍显示选择学校」的成因
@@ -75,6 +79,27 @@ Page({
         onSaleCount: 0,
         countText: '本校在售'
       })
+      if (hasConfigApi) {
+        app.ensurePublicConfig().then(cfg => {
+          const nextSchool = app.globalData.school
+          const nextMulti = typeof app.isMultiSchoolEnabled === 'function' ? app.isMultiSchoolEnabled() : false
+          this.setData({ multiSchoolEnabled: nextMulti })
+          if (nextSchool && nextSchool.id && nextSchool.name) {
+            this.setData({ schoolName: nextSchool.name, wantedPreview: null, wantedNewCount: 0 })
+            this.refresh(false)
+            this.loadOnSaleCount(nextSchool)
+            return
+          }
+          if (cfg && cfg.multiSchoolEnabled) {
+            this.gotoSchoolSelect()
+            return
+          }
+          this.setData({ loading: false, error: true })
+        }).catch(() => {
+          this.setData({ loading: false, error: true })
+        })
+        return
+      }
       this.gotoSchoolSelect()
       return
     }
@@ -87,6 +112,28 @@ Page({
       this.refresh(this.data.products.length > 0)
     }
     this.loadOnSaleCount(school)
+    if (hasConfigApi) {
+      app.ensurePublicConfig().then(cfg => {
+        if (!cfg) return
+        const nextMulti = typeof app.isMultiSchoolEnabled === 'function' ? app.isMultiSchoolEnabled() : false
+        const nextSchool = app.globalData.school
+        if (nextSchool && nextSchool.id && nextSchool.name && nextSchool.name !== this.data.schoolName) {
+          this._loadedPages = 0
+          this.setData({
+            multiSchoolEnabled: nextMulti,
+            schoolName: nextSchool.name,
+            wantedPreview: null,
+            wantedNewCount: 0
+          })
+          this.refresh(false)
+          this.loadOnSaleCount(nextSchool)
+          return
+        }
+        if (this.data.multiSchoolEnabled !== nextMulti) {
+          this.setData({ multiSchoolEnabled: nextMulti })
+        }
+      }).catch(() => {})
+    }
   },
 
   /**
@@ -160,6 +207,11 @@ Page({
    * 于是 `if (!silent)` 不执行 → 不重置 loading/error，请求成功了还停在错误态。
    */
   onRetry() {
+    const s = app.globalData.school
+    if (!(s && s.id && s.name)) {
+      this.onShow()
+      return
+    }
     this.refresh(false)
   },
 
@@ -272,8 +324,9 @@ Page({
     }).catch(() => this.setData({ loadingMore: false }))
   },
 
-  /** 点顶部校名主动切校：带 from=profile，选完校 navigateBack 回本页 */
+  /** 点顶部校名主动切校：单校模式禁止跳转，多校模式带 from=profile 选完返回 */
   goSchool() {
+    if (typeof app.isMultiSchoolEnabled === 'function' && !app.isMultiSchoolEnabled()) return
     this.gotoSchoolSelect('profile')
   },
   goSearch() {

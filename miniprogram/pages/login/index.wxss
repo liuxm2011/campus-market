@@ -23,6 +23,16 @@
 .login-logo-image { width: 88rpx; height: 88rpx; }
 .login-wordmark { font-size: 46rpx; font-weight: 820; line-height: 1.15; }
 .login-tagline { margin-top: 10rpx; font-size: 27rpx; font-weight: 680; }
+.login-school-pill {
+  display: inline-block;
+  margin-top: 14rpx;
+  padding: 6rpx 18rpx;
+  border-radius: 999rpx;
+  background: var(--card);
+  color: var(--primary-deep);
+  font-size: 23rpx;
+  font-weight: 700;
+}
 .login-card { margin-top: 24rpx; padding: 26rpx 22rpx 18rpx; }
 .login-card .account-note { margin-top: 10rpx; }
 .login-page .login-main { margin-top: 24rpx; }

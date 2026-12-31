@@ -557,7 +557,7 @@ paths:
               type: object
               required: [content]
               properties:
-                content: { type: string, minLength: 2, maxLength: 200 }
+                content: { type: string, minLength: 1, maxLength: 200 }
       responses:
         '200':
           description: OK
@@ -584,7 +584,7 @@ paths:
               type: object
               required: [content]
               properties:
-                content: { type: string, minLength: 2, maxLength: 200 }
+                content: { type: string, minLength: 1, maxLength: 200 }
       responses:
         '200':
           description: OK
@@ -1819,6 +1819,8 @@ components:
         privacyUrl: { type: string, description: mk.site.privacy.url }
         aiEnabled: { type: boolean, description: mk.ai.enabled }
         wantedExpireDays: { type: integer, description: mk.wanted.expire.days }
+        multiSchoolEnabled: { type: boolean, description: mk.school.multi_enabled（false=单校默认模式，隐藏选校入口） }
+        defaultSchool: { $ref: '#/components/schemas/SchoolBrief', nullable: true, description: mk.school.default_name 对应的启用学校 }
 
     # ---------- 商品 ----------
     CategoryListResp:

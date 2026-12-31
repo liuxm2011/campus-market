@@ -332,7 +332,7 @@ POST /upload/image      Content-Type: multipart/form-data      field: file
 **未在 UI 上出现但必须存在的接口**（否则功能不可用，编码时别漏）：
 
 1. `POST /subscriptions/wx-quota` —— 一次性订阅额度必须由前端在授权成功后**回报**，后端无法感知用户在微信弹窗点了允许。
-2. `GET /configs/public` —— 客服电话/邮箱、协议链接、AI 开关（后台可配，硬编码会返工）。
+2. `GET /configs/public` —— 客服电话/邮箱、协议链接、AI 开关、单校默认模式开关 `multiSchoolEnabled` 与默认学校 `defaultSchool`（后台可配，硬编码会返工）。
 
 > **页面口径（v1.2）**：原有的 24 页 UI 中，P06 确认订单、P07 支付成功、P07b 支付失败、P08 我的订单、P09/P10 订单详情、P11 上传凭证、P12 申请退款、P17 我的收入共 7 个页面（`p06`~`p12`、`p17`）随交易域整体下线，现小程序为 **17 页**。
 
@@ -1013,7 +1013,7 @@ POST /upload/image      Content-Type: multipart/form-data      field: file
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| `content` | string | 是 | trim 后 2-200 字 |
+| `content` | string | 是 | trim 后 1-200 字 |
 
 - 仅买家可发：卖家发自己商品回 `2003`。
 - 仅商品**在售**可发：已下架/已售出/违规回 `2001`「商品已下架，无法留言」。
@@ -1026,7 +1026,7 @@ POST /upload/image      Content-Type: multipart/form-data      field: file
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| `content` | string | 是 | trim 后 2-200 字 |
+| `content` | string | 是 | trim 后 1-200 字 |
 
 - 仅**接收方**可回复：校验 `user_id=我`，且 `from_user_id` 必须 >0（平台系统消息回 `5001`「系统消息不可回复」）。
 - 入库方向与 M11 相反：`user_id=买家` + `from_user_id=卖家`，标题「对方回复了你的留言」。
@@ -1281,6 +1281,8 @@ sequenceDiagram
 | `mk.alert.daily.limit` | INT | `3` | 订阅消息日上限 |
 | `mk.ai.enabled` / `mk.ai.daily.limit` | BOOL/INT | `true` / `20` | AI 开关与限额（`6001`/`6002` 依据） |
 | `mk.support.phone` / `mk.support.email` | STRING | — | 客服信息，经 `/configs/public` 下发 |
+| `mk.school.multi_enabled` | BOOL | `0` | 是否开启多校选择：0=单校默认模式，1=开放选校页（V15，免发版切换） |
+| `mk.school.default_name` | STRING | `萍乡学院` | 单校模式默认学校全称（对应 `ct_school.name`，V15） |
 | `mk.site.agreement.version` | STRING | `v1.0` | 协议版本；**改它等于让全量用户重新同意**，后台需二次确认弹窗 |
 | `mk.site.agreement.url` / `mk.site.privacy.url` | STRING | — | 协议与隐私政策地址，合规文案变更不用发版 |
 

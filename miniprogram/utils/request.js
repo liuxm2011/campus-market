@@ -166,9 +166,13 @@ function handleBody(res) {
   if (body.code !== 0) {
     // 后端 Result 契约字段是 msg（不是 message）——曾经直接 reject(body)，
     // 全站 e.message 全是 undefined，用户永远只看到兜底文案「发布失败」。
-    // 这里归一化成 message；1001 + data.errors（@Valid 字段级错误）优先取第一条字段文案。
-    const errs = body.data && typeof body.data === 'object' ? body.data.errors : null
-    const firstErr = errs && typeof errs === 'object' ? Object.values(errs)[0] : null
+    // 这里归一化成 message；1001 时兼容 data.errors 与 GlobalExceptionHandler 平铺的 data 字段映射。
+    const rawErrs = body.data && typeof body.data === 'object'
+      ? (body.data.errors && typeof body.data.errors === 'object'
+          ? body.data.errors
+          : (body.code === 1001 ? body.data : null))
+      : null
+    const firstErr = rawErrs ? Object.values(rawErrs).find(v => typeof v === 'string' && v.trim()) : null
     return Promise.reject({ ...body, message: firstErr || body.msg || body.message || '请求失败' })
   }
   return body.data
@@ -213,27 +217,28 @@ async function ensureAuth() {
 }
 
 /**
- * 显式登录拦截（v1.3 真用户口径）：购买/发布/收藏等关键操作时调用。
- *
- * 「真登录」= 本地有「主动登录过」标记，且服务端确认已绑手机号（真用户）。
- * - 孤儿 token（旧版静默登录遗留）：无标记 → 引导到登录页补流程
- * - 标记存在但手机号状态未知：异步向服务端核实（真用户自愈；从未绑号 → 拦）
+ * 显式登录拦截（新老用户 1 次点击登录，手机号门槛延后到发布场景）：
+ * - 默认 requirePhone=false：仅要求已显式登录即可放行（收藏、私信、查看联系方式、我的页）
+ * - requirePhone=true：发布闲置/求购提交前额外核实手机号，未绑号跳 `/pages/login/index?mode=phone`
  *
  * @param afterLogin 登录成功后要执行的动作（字符串键或函数），存进全局由来源页消费
- * @returns {boolean} true = 已真登录可直接继续；false = 未真登录，已跳登录页
+ * @param options    { requirePhone?: boolean }
+ * @returns {boolean} true = 可直接继续；false = 已跳登录页或补绑手机号页
  */
-async function requireLogin(afterLogin) {
+async function requireLogin(afterLogin, options = {}) {
+  const requirePhone = !!(options && options.requirePhone)
   // 无 token：必拦
   if (!app().globalData.token) {
-    return gotoLogin(afterLogin)
+    return gotoLogin(afterLogin, { requirePhone })
   }
   // 有 token 但无「主动登录」标记：先尝试自愈（标记丢失 ≠ 从没登录过），
   // 自愈不成立才按孤儿 token 拦截
   if (!isExplicitLogged()) {
     const healed = await healExplicitFlag()
-    if (!healed) return gotoLogin(afterLogin)
+    if (!healed) return gotoLogin(afterLogin, { requirePhone })
   }
-  // 有标记：首次会话向服务端核实手机号状态（结果缓存到内存）
+  if (!requirePhone) return true
+  // 有标记且调用方要求手机号：首次会话向服务端核实手机号状态（结果缓存到内存）
   if (_phoneChecked === null) {
     try {
       const me = await api.get('/user/me')
@@ -247,22 +252,30 @@ async function requireLogin(afterLogin) {
     }
   }
   if (!_phoneChecked) {
-    // 登录了但没绑手机号 → 引导到登录页补授权（后端 1108 同口径）
-    return gotoLogin(afterLogin)
+    // 已登录但没绑手机号 → 引导到手机号补绑模式（后端 1108 同口径）
+    return gotoLogin(afterLogin, { mode: 'phone' })
   }
   return true
 }
 
-function gotoLogin(afterLogin) {
+function gotoLogin(afterLogin, opts = {}) {
   if (afterLogin) {
     app().globalData.__afterLogin = afterLogin
   }
-  wx.navigateTo({ url: '/pages/login/index' })
+  const url = opts.mode === 'phone' ? '/pages/login/index?mode=phone' : '/pages/login/index'
+  wx.navigateTo({ url })
   return false
 }
 
-/** 手机号核实缓存：null=未核实。登录/绑号成功后必须重置 */
+/** 手机号核实缓存：null=未核实。登录/绑号成功后必须重置或直接标记已绑定 */
 let _phoneChecked = null
+
+function markPhoneBound() {
+  _phoneChecked = true
+  if (!isDemo()) {
+    try { wx.setStorageSync(PHONE_FLAG, '1') } catch (e) {}
+  }
+}
 
 /**
  * 「真登录」标记缺失自愈。
@@ -384,6 +397,6 @@ function isLoggedIn() {
  */
 module.exports = {
   api, anon, doLogin, explicitLogin, ensureAuth, requireLogin, consumeAfterLogin,
-  upload, isExplicitLogged, isLoggedIn, clearAuth, markLogged, resetPhoneCheck, healExplicitFlag,
+  upload, isExplicitLogged, isLoggedIn, clearAuth, markLogged, markPhoneBound, resetPhoneCheck, healExplicitFlag,
   imgUrl, AUTH_STORAGE_KEYS
 }

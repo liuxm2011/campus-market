@@ -3,9 +3,12 @@
     <image class="profile-brand" src="/assets/campfire/badge.png" mode="aspectFit" aria-hidden="true" />
     <view wx:if="{{isLogged}}" class="profile-copy">
       <view class="profile-name">{{me.nickname || '校园同学'}}</view>
-      <button class="account-button profile-school" bindtap="goSchool">
-        {{(me.school && me.school.name) || '选择学校'}} ›
+      <button wx:if="{{multiSchoolEnabled}}" class="account-button profile-school" bindtap="goSchool">
+        {{(me.school && me.school.name) || schoolName || '选择学校'}} ›
       </button>
+      <view wx:else class="account-note profile-school-static">
+        {{(me.school && me.school.name) || schoolName || '萍乡学院'}}
+      </view>
     </view>
     <view wx:else class="profile-copy">
       <view class="profile-name">在小短弓认识同学</view>

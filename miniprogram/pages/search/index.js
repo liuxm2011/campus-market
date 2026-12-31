@@ -53,7 +53,9 @@ Page({
   onLoad(options = {}) {
     const appData = getApp().globalData
     const history = appData.demoMode ? appData.demoSearchHistory : wx.getStorageSync(HISTORY_KEY)
-    const kw = String(options.kw || '').trim().slice(0, 50)
+    let rawKw = String(options.kw || '')
+    try { rawKw = decodeURIComponent(rawKw) } catch (e) {}
+    const kw = rawKw.trim().slice(0, 50)
     const categoryId = /^\d+$/.test(String(options.categoryId || '')) ? String(options.categoryId) : ''
     this.setData({ kw, categoryId, history: Array.isArray(history) ? history : [] })
     api.get('/categories').then(data => {

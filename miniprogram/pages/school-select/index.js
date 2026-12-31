@@ -29,12 +29,21 @@ Page({
 
   onLoad(options = {}) {
     this._groupLimit = {}   // letter → 已展开的渲染上限
+    // 单校默认模式兜底：误入选校页时直接对齐默认学校并回首页
+    const cfg = app.globalData.publicConfig
+    if (!app.globalData.demoMode && cfg && cfg.multiSchoolEnabled === false && cfg.defaultSchool) {
+      app.setSchool(cfg.defaultSchool)
+      wx.switchTab({ url: '/pages/home/index' })
+      return
+    }
+    let kw = String(options.kw || '')
+    try { kw = decodeURIComponent(kw) } catch (e) {}
     const cached = app.globalData.school
     const currentSchoolId = cached && cached.id ? Number(cached.id) : null
     const smoothSwitch = options.from === 'profile' && !!currentSchoolId
     this.setData({
       from: options.from || '',
-      kw: options.kw || '',
+      kw,
       isGuest: !app.globalData.token,
       currentSchoolId,
       agreed: smoothSwitch
@@ -47,7 +56,7 @@ Page({
       wx.switchTab({ url: '/pages/home/index' })
       return
     }
-    this.load(options.kw || '')
+    this.load(kw)
     // 登录用户才需要预登录（切校接口 A05 要鉴权）；游客纯本地选校无需登录
     if (!this.data.isGuest) {
       ensureAuth().catch(() => {})

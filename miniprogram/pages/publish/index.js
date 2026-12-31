@@ -1,4 +1,4 @@
-const { api, upload, requireLogin, consumeAfterLogin, imgUrl } = require('../../utils/request')
+const { api, upload, requireLogin, consumeAfterLogin, resetPhoneCheck, imgUrl } = require('../../utils/request')
 const { isSkillCategory } = require('../../utils/wanted-category')
 const app = getApp()
 
@@ -399,7 +399,7 @@ Page({
 
     this._submitting = true
     try {
-      if (!(await requireLogin('submit-publish'))) return
+      if (!(await requireLogin('submit-publish', { requirePhone: true }))) return
 
       this.setData({ submitting: true })
       wx.showLoading({ title: '发布中…' })
@@ -427,7 +427,7 @@ Page({
         deliveryType: deliveryType || 'MEET',
         meetPlace: deliveryType === 'MEET' ? (meetPlace || '').trim() : '',
         origPrice: origPrice ? Number(origPrice) : null,
-        price: negotiable ? 0 : Number(price),
+        price: negotiable ? '0' : String(Number(price)),
         ...(Object.keys(contactObj).length ? { contact: contactObj } : {})
       }
       const editId = this.data.editId
@@ -458,8 +458,9 @@ Page({
     } catch (e) {
       wx.hideLoading()
       if (e.code === 1108) {
+        resetPhoneCheck()
         wx.showToast({ title: '发布前请先完成手机号授权', icon: 'none' })
-        setTimeout(() => { requireLogin('submit-publish') }, 600)
+        setTimeout(() => { requireLogin('submit-publish', { requirePhone: true }) }, 600)
         return
       }
       if (e.code === 1007 && app.globalData.school && app.globalData.school.id) {

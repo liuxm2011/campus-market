@@ -1,4 +1,4 @@
-const { api, requireLogin, consumeAfterLogin } = require('../../utils/request')
+const { api, requireLogin, consumeAfterLogin, resetPhoneCheck } = require('../../utils/request')
 const { isSkillCategory, formatWantedBudget } = require('../../utils/wanted-category')
 const app = getApp()
 
@@ -70,7 +70,9 @@ Page({
 
   onLoad(options = {}) {
     this._options = options
-    const initKw = String(options.kw || '').slice(0, 40)
+    let rawKw = String(options.kw || '')
+    try { rawKw = decodeURIComponent(rawKw) } catch (e) {}
+    const initKw = rawKw.trim().slice(0, 40)
     this.setData({
       skill: options.kind === 'skill',
       kw: initKw,
@@ -311,7 +313,7 @@ Page({
 
     this._submitting = true
     try {
-      if (!(await requireLogin('submit-wanted'))) return
+      if (!(await requireLogin('submit-wanted', { requirePhone: true }))) return
       this.setData({ submitting: true })
       const effectiveMax = hasMax ? Number(budgetMax) : (hasMin ? Number(budgetMin) : null)
       const body = {
@@ -332,8 +334,9 @@ Page({
       setTimeout(() => wx.switchTab({ url: '/pages/wanted/index' }), 800)
     } catch (e) {
       if (e.code === 1108) {
+        resetPhoneCheck()
         wx.showToast({ title: '发布前请先完成手机号授权', icon: 'none' })
-        setTimeout(() => { requireLogin('submit-wanted') }, 600)
+        setTimeout(() => { requireLogin('submit-wanted', { requirePhone: true }) }, 600)
         return
       }
       if (e.code === 1007 && app.globalData.school && app.globalData.school.id) {

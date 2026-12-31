@@ -31,10 +31,10 @@ public class ProductMessageController {
         this.productMessageService = productMessageService;
     }
 
-    /** 留言请求体；{@code @Size} 与 Service 内 trim 后 2-200 字口径一致 */
+    /** 留言请求体；{@code @Size} 与 Service 内 trim 后 1-200 字口径一致 */
     public record MessageRequest(
             @NotBlank(message = "留言内容不能为空")
-            @Size(min = 2, max = 200, message = "留言内容 2-200 字")
+            @Size(min = 1, max = 200, message = "留言内容 1-200 字")
             String content) {
     }
 

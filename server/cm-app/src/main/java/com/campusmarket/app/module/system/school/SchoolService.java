@@ -109,6 +109,14 @@ public class SchoolService {
         return SchoolVO.Brief.from(schoolMapper.selectById(schoolId));
     }
 
+    /** 按学校全称查找启用中的学校（单校默认模式使用），未找到返回 null */
+    public School findActiveByName(String name) {
+        if (name == null || name.isBlank()) {
+            return null;
+        }
+        return schoolMapper.selectActiveByName(name.trim());
+    }
+
     // ------------------------------------------------------------------ 内部
 
     private static boolean matches(School school, String lowerKeyword) {

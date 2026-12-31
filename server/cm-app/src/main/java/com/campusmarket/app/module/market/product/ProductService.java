@@ -47,7 +47,7 @@ import java.util.regex.Pattern;
  * <p>三条贯穿全类的纪律：
  * <ol>
  *   <li><b>{@code schoolId} 只从 token 取</b>，请求体里传了也忽略——这是数据边界（BR-07）。</li>
- *   <li><b>价格只校验大于 0</b>：平台不抽成，也不再设置最低可售价。</li>
+ *   <li><b>价格允许为 0（面议），不能小于 0</b>：平台不抽成，也不再设置最低可售价。</li>
  *   <li><b>状态变更一律 CAS</b>（{@code WHERE status = ?}），影响 0 行就回 {@code 2009}。
  *       「先查状态再 UPDATE」在并发下会双写成功。</li>
  * </ol>

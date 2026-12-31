@@ -39,6 +39,11 @@
   font-size: 24rpx;
 }
 
+.profile-school-static {
+  margin-top: 8rpx;
+  font-size: 24rpx;
+}
+
 .profile-demo {
   align-self: flex-start;
   flex: none;

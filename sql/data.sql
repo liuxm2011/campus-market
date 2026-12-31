@@ -1466,7 +1466,10 @@ INSERT INTO `ct_config` (`config_key`, `config_value`, `value_type`, `remark`) V
 ('mk.site.icp',                        '',          'STRING', 'ICP 备案号，留空则不展示'),
 ('mk.site.agreement.version',          'v1.0',      'STRING', '用户协议版本号；变更后旧版本用户需重新同意（比对 ct_user.agreement_version）'),
 ('mk.site.agreement.url',              'https://hyfastservice.com/mk/agreement.html', 'STRING', '用户协议页面地址'),
-('mk.site.privacy.url',                'https://hyfastservice.com/mk/privacy.html',   'STRING', '隐私政策页面地址')
+('mk.site.privacy.url',                'https://hyfastservice.com/mk/privacy.html',   'STRING', '隐私政策页面地址'),
+-- 单校默认模式（V15 同步）
+('mk.school.multi_enabled',            '0',         'BOOL',   '是否开启多校选择：0=单校默认模式，1=开放选校页'),
+('mk.school.default_name',             '萍乡学院',  'STRING', '单校模式默认学校全称（对应 ct_school.name）')
 ON DUPLICATE KEY UPDATE
   `value_type` = VALUES(`value_type`),
   `remark`     = VALUES(`remark`);
@@ -1475,7 +1478,7 @@ ON DUPLICATE KEY UPDATE
 -- 执行后自检（人工核对，不写入数据）：
 --   SELECT COUNT(*) FROM ct_school;         -- 期望 1365
 --   SELECT COUNT(*) FROM ct_category;       -- 期望 10
---   SELECT COUNT(*) FROM ct_config;       -- 期望 44
+--   SELECT COUNT(*) FROM ct_config;       -- 期望 46
 --   SELECT COUNT(*) FROM ct_role;           -- 期望 4
 --   SELECT COUNT(*) FROM ct_admin;          -- 期望 1
 --   最低可售价（费率 2%、最低服务费 0.50）：0.60 元 → 服务费 0.50，卖家实收 0.10

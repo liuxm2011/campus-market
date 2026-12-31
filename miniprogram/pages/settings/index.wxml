@@ -17,10 +17,10 @@
       <view class="settings-row-icon" aria-hidden="true"><view class="mk-icon icon-location"></view></view>
       <text class="account-row-copy">当前学校</text>
       <text class="account-row-value settings-school">{{(me.school && me.school.name) || schoolName || '未选择'}}</text>
-      <text class="account-row-arrow">›</text>
+      <text wx:if="{{multiSchoolEnabled}}" class="account-row-arrow">›</text>
     </button>
   </view>
-  <view class="account-note settings-hint">学校由同学自行选择。切换学校只影响之后的浏览与发布，已发布的内容仍归属原学校。</view>
+  <view class="account-note settings-hint">{{multiSchoolEnabled ? '学校由同学自行选择。切换学校只影响之后的浏览与发布，已发布的内容仍归属原学校。' : '当前默认服务' + (schoolName || '萍乡学院') + '校园内同学。'}}</view>
 
   <view class="account-heading account-section">提醒与隐私</view>
   <view class="account-card settings-group">

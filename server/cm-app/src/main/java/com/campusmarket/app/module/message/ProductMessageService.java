@@ -45,7 +45,7 @@ public class ProductMessageService {
     public static final int DAILY_LIMIT = 5;
 
     /** 留言内容长度约束（trim 后） */
-    private static final int CONTENT_MIN = 2;
+    private static final int CONTENT_MIN = 1;
     private static final int CONTENT_MAX = 200;
 
     private final MessageMapper messageMapper;
@@ -237,7 +237,7 @@ public class ProductMessageService {
         }
         String text = content.trim();
         if (text.length() < CONTENT_MIN || text.length() > CONTENT_MAX) {
-            throw BizException.paramInvalid("留言内容 2-200 字");
+            throw BizException.paramInvalid("留言内容 1-200 字");
         }
         contentGuard.assertClean(text);
         return text;

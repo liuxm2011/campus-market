@@ -179,6 +179,12 @@ Page({
 
   goSearchMore() {
     const { w } = this.data
-    wx.navigateTo({ url: `/pages/search/index?kw=${encodeURIComponent(w.categoryName || '')}&categoryId=${w.categoryId || ''}` })
+    if (!w) return
+    if (w.categoryId) {
+      wx.navigateTo({ url: `/pages/search/index?browse=1&categoryId=${encodeURIComponent(w.categoryId)}` })
+      return
+    }
+    const query = w.categoryName ? `?kw=${encodeURIComponent(w.categoryName)}` : '?browse=1'
+    wx.navigateTo({ url: `/pages/search/index${query}` })
   }
 })

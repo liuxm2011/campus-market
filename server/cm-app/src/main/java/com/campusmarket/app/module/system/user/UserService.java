@@ -42,6 +42,11 @@ public class UserService {
     /** 协议版本键，与 {@code configs/public} 的 {@code agreementVersion} 同源 */
     private static final String KEY_AGREEMENT_VERSION = "mk.site.agreement.version";
 
+    /** 单校默认模式配置键，与 {@code configs/public} 同源 */
+    private static final String KEY_SCHOOL_MULTI_ENABLED = "mk.school.multi_enabled";
+    private static final String KEY_SCHOOL_DEFAULT_NAME = "mk.school.default_name";
+    private static final String DEFAULT_SCHOOL_NAME = "萍乡学院";
+
     /** 头像必须来自本系统上传，防外链（前端可传 {@code javascript:} 或盗链图） */
     private static final String UPLOAD_PREFIX = "/mk/upload/";
 
@@ -135,6 +140,16 @@ public class UserService {
         if (!currentVersion.equals(user.getAgreementVersion())) {
             acceptAgreement(user.getId(), currentVersion);
             user.setAgreementVersion(currentVersion);
+        }
+
+        // 单校默认模式：新老用户登录时统一自动绑定/切回默认学校（后台开多校开关即恢复自主选校）
+        if (!configService.getBool(KEY_SCHOOL_MULTI_ENABLED, false)) {
+            String defaultSchoolName = configService.getString(KEY_SCHOOL_DEFAULT_NAME, DEFAULT_SCHOOL_NAME);
+            School defaultSchool = schoolService.findActiveByName(defaultSchoolName);
+            if (defaultSchool != null && (user.getSchoolId() == null || !defaultSchool.getId().equals(user.getSchoolId()))) {
+                userMapper.updateSchool(user.getId(), defaultSchool.getId());
+                user.setSchoolId(defaultSchool.getId());
+            }
         }
 
         String token = jwtUtil.issue(user.getId(), user.getSchoolId());

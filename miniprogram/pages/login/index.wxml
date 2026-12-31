@@ -5,6 +5,7 @@
     </view>
     <view class="login-wordmark">小短弓</view>
     <view class="login-tagline">拉满小短弓，亮出你的本事</view>
+    <view wx:if="{{!multiSchoolEnabled && schoolName}}" class="login-school-pill">{{schoolName}}</view>
   </view>
 
   <view class="account-card login-card">
@@ -12,13 +13,13 @@
       <view class="account-heading">{{demoMode ? '体验演示账号' : '登录小短弓'}}</view>
       <view class="account-note">{{demoMode ? '使用模拟数据逛逛校园。' : '登录后可以联系同学、发布内容、查看收藏。'}}</view>
       <button class="account-button account-primary login-main" bindtap="onLogin" loading="{{logging}}" disabled="{{logging}}">
-        {{demoMode ? '进入演示' : '一键登录'}}
+        {{demoMode ? '进入演示' : '微信一键登录'}}
       </button>
       <button class="account-button login-cancel" bindtap="onCancel">先逛逛</button>
     </block>
     <block wx:else>
-      <view class="account-heading">授权手机号</view>
-      <view class="account-note">用于发布或联系同学，一个手机号可绑定一个账号。</view>
+      <view class="account-heading">发布前绑定手机号</view>
+      <view class="account-note">用于校内联系与账号安全，一个手机号可绑定一个账号。</view>
       <button wx:if="{{!demoMode && !agreed}}" class="account-button account-primary login-main" bindtap="onNeedAgree" disabled="{{logging}}">授权手机号</button>
       <button wx:else class="account-button account-primary login-main" open-type="getPhoneNumber" bindgetphonenumber="onPhone" loading="{{logging}}" disabled="{{logging}}">授权手机号</button>
       <button class="account-button login-cancel" bindtap="onSkipPhone" disabled="{{logging}}">暂不绑定，先逛逛</button>

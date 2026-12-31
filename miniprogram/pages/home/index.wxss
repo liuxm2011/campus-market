@@ -60,6 +60,11 @@
   padding-left: 8rpx;
 }
 
+.home-page .school-static {
+  padding-right: 4rpx;
+  color: var(--muted);
+}
+
 .school-name {
   overflow: hidden;
   text-overflow: ellipsis;

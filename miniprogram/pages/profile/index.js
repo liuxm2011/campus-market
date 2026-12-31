@@ -7,6 +7,8 @@ Page({
     overview: {},
     unread: 0,
     demoMode: false,
+    multiSchoolEnabled: false,
+    schoolName: '',
     loading: true,
     loadError: false,
     isLogged: false
@@ -21,7 +23,21 @@ Page({
     }
     // 清掉登录前暂存的动作（'profile' 本页无后续动作，消费掉防止被发布页误取）
     consumeAfterLogin()
-    this.setData({ demoMode: app.globalData.demoMode === true })
+    const multiSchoolEnabled = typeof app.isMultiSchoolEnabled === 'function' ? app.isMultiSchoolEnabled() : false
+    const defaultSchool = typeof app.getDefaultSchool === 'function' ? app.getDefaultSchool() : null
+    const schoolName = (app.globalData.school && app.globalData.school.name) || (defaultSchool && defaultSchool.name) || ''
+    this.setData({ demoMode: app.globalData.demoMode === true, multiSchoolEnabled, schoolName })
+    if (typeof app.ensurePublicConfig === 'function' && !app.globalData.demoMode) {
+      app.ensurePublicConfig().then(cfg => {
+        if (!cfg) return
+        const nextMulti = typeof app.isMultiSchoolEnabled === 'function' ? app.isMultiSchoolEnabled() : false
+        const nextSchool = app.globalData.school || cfg.defaultSchool
+        const nextSchoolName = (nextSchool && nextSchool.name) || ''
+        const changed = nextSchoolName && this.data.schoolName && nextSchoolName !== this.data.schoolName
+        this.setData({ multiSchoolEnabled: nextMulti, schoolName: nextSchoolName || this.data.schoolName })
+        if (changed && this.data.isLogged) this.load()
+      }).catch(() => {})
+    }
     // v1.3：真登录 = 主动完成过微信登录（孤儿 token 不算），才拉用户数据
     if (!app.globalData.token) {
       this.setData({ isLogged: false, loading: false, loadError: false, unread: 0 })
@@ -105,6 +121,7 @@ Page({
   },
 
   goSchool() {
+    if (typeof app.isMultiSchoolEnabled === 'function' && !app.isMultiSchoolEnabled()) return
     wx.navigateTo({ url: '/pages/school-select/index?from=profile' })
   },
   goListings(e) {

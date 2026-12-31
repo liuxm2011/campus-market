@@ -30,6 +30,15 @@ public interface SchoolMapper {
             """)
     School selectById(@Param("id") Integer id);
 
+    /** 单校默认模式：按唯一校名查询启用中的学校（避免跨环境硬编码自增 ID） */
+    @Select("""
+            SELECT id, name, short_name, province, city, pinyin, sort, is_hot, status
+            FROM ct_school
+            WHERE name = #{name} AND status = 0
+            LIMIT 1
+            """)
+    School selectActiveByName(@Param("name") String name);
+
     /**
      * 该校在售商品数（详情页「该校在售 N 件」）。
      *

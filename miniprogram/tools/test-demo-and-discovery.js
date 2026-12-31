@@ -69,7 +69,7 @@ test('演示启动、登录、退出和换校与真实凭证和持久缓存隔�
   assert.equal(app.globalData.token, '')
   assert.equal(app.globalData.school.id, 1)
   await request.explicitLogin()
-  assert.equal(await request.requireLogin(), true)
+  assert.equal(await request.requireLogin(null, { requirePhone: true }), true)
   app.setSchool({ id: 2, name: '清华大学' })
   const search = page('../pages/search/index')
   search.onLoad()

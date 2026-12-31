@@ -333,7 +333,7 @@ test('publish V1: 首图自动 AI 识别预填并缓存上传，面议提交 0 �
     assert.equal(uploadCalls, 1)
     const postReq = log.requests.find(r => r.method === 'POST' && r.path === '/products')
     assert.ok(postReq)
-    assert.equal(postReq.data.price, 0)
+    assert.equal(postReq.data.price, '0')
     assert.equal(postReq.data.description, '')
     assert.equal(postReq.data.meetPlace, '')
   } finally {
@@ -460,4 +460,140 @@ test('publish V1: AI 服务不可用或超额时提示无法识别，保留手�
   assert.match(page.data.aiNoticeText, /暂时无法识别/)
   assert.equal(page.data.title, '手写标题')
   assert.equal(page.data.aiSuggesting, false)
+})
+
+test('单校模式冷启动无缓存：直连默认萍乡学院且不跳选校页，goSchool 禁用', async () => {
+  const { app, log } = boot({
+    token: '',
+    explicit: false,
+    school: null,
+    respond: (method, path) => {
+      if (path === '/configs/public') {
+        return { multiSchoolEnabled: false, defaultSchool: { id: 688, name: '萍乡学院' } }
+      }
+      if (path === '/products') return { list: [], hasMore: false }
+      return {}
+    }
+  })
+
+  const home = loadPage('../pages/home/index')
+  home.onShow()
+  await flush()
+  await flush()
+
+  assert.equal(app.globalData.school.id, 688)
+  assert.equal(app.globalData.school.name, '萍乡学院')
+  assert.equal(home.data.schoolName, '萍乡学院')
+  assert.equal(home.data.multiSchoolEnabled, false)
+  assert.deepEqual(log.navigateTo, [])
+  const prodReq = log.requests.find(r => r.path === '/products')
+  assert.ok(prodReq && prodReq.params.guestSchoolId === '688')
+
+  home.goSchool()
+  assert.deepEqual(log.navigateTo, [])
+})
+
+test('单校模式旧缓存为北京大学：游客直接切回，登录态自动 PUT /user/school 换签并切回萍乡学院', async () => {
+  const guestCtx = boot({
+    token: '',
+    explicit: false,
+    school: { id: 1, name: '北京大学' },
+    respond: (method, path) => {
+      if (path === '/configs/public') {
+        return { multiSchoolEnabled: false, defaultSchool: { id: 688, name: '萍乡学院' } }
+      }
+      return {}
+    }
+  })
+  await guestCtx.app.ensurePublicConfig({ force: true })
+  assert.deepEqual(guestCtx.app.globalData.school, { id: 688, name: '萍乡学院' })
+
+  const loginCtx = boot({
+    token: 'old-pku-token',
+    explicit: true,
+    school: { id: 1, name: '北京大学' },
+    respond: (method, path) => {
+      if (path === '/configs/public') {
+        return { multiSchoolEnabled: false, defaultSchool: { id: 688, name: '萍乡学院' } }
+      }
+      if (path === '/user/school' && method === 'PUT') {
+        return { token: 'new-px-token', school: { id: 688, name: '萍乡学院' } }
+      }
+      return {}
+    }
+  })
+  await loginCtx.app.ensurePublicConfig({ force: true })
+  assert.equal(loginCtx.app.globalData.token, 'new-px-token')
+  assert.deepEqual(loginCtx.app.globalData.school, { id: 688, name: '萍乡学院' })
+  assert.equal(loginCtx.log.requests.filter(r => r.method === 'PUT' && r.path === '/user/school').length, 1)
+})
+
+test('登录页 1 次点击登录：未勾协议弹窗确认直通，新用户无手机号不进第二步，跳过绑号不清登录态', async () => {
+  const { app, log } = boot({
+    token: '',
+    explicit: false,
+    school: { id: 688, name: '萍乡学院' },
+    respond: (method, path) => {
+      if (path === '/auth/login') {
+        return {
+          token: 'new-login-tk',
+          user: { id: 100, nickname: '萍院萌新', hasPhone: false, schoolId: 688, schoolName: '萍乡学院' },
+          needSchool: false
+        }
+      }
+      return {}
+    }
+  })
+  global.wx.login = o => o.success({ code: 'wx-code-1' })
+  global.getCurrentPages = () => [{ route: 'pages/home/index' }, { route: 'pages/login/index' }]
+  let backed = 0
+  global.wx.navigateBack = () => { backed++ }
+
+  const login = loadPage('../pages/login/index')
+  login.onLoad({})
+  await login.onLogin()
+
+  assert.equal(log.modals.length, 1)
+  assert.equal(login.data.agreed, true)
+  assert.equal(login.data.needPhone, false)
+  assert.equal(app.globalData.token, 'new-login-tk')
+  assert.equal(log.requests.filter(r => r.path === '/user/me').length, 0)
+  assert.equal(log.requests.filter(r => r.path === '/user/school').length, 0)
+  assert.equal(backed, 1)
+
+  const req = require(requestPath)
+  login.onLoad({ mode: 'phone' })
+  assert.equal(login.data.needPhone, true)
+  login.onSkipPhone()
+  assert.equal(app.globalData.token, 'new-login-tk')
+  assert.equal(req.isExplicitLogged(), true)
+  assert.equal(backed, 2)
+})
+
+test('wanted-detail/search/publish-wanted：相关闲置不再塞 kw，编码参数正确解码', () => {
+  const { log } = boot()
+  const wd = loadPage('../pages/wanted-detail/index')
+  wd.setData({ w: { categoryId: 3, categoryName: '数码' } })
+  wd.goSearchMore()
+  assert.equal(log.navigateTo.at(-1), '/pages/search/index?browse=1&categoryId=3')
+
+  const search = loadPage('../pages/search/index')
+  search.onLoad({ kw: '%E6%95%B0%E7%A0%81', categoryId: '3' })
+  assert.equal(search.data.kw, '数码')
+
+  const pw = loadPage('../pages/publish-wanted/index')
+  pw.onLoad({ kw: '%E6%95%B0%E7%A0%81' })
+  assert.equal(pw.data.kw, '数码')
+})
+
+test('request.js：解析后端 1001 平铺 data 字段校验错误', async () => {
+  boot()
+  global.wx.request = o => {
+    o.success({ statusCode: 200, data: { code: 1001, msg: '参数有误，请检查后重试', data: { content: '留言内容 1-200 字' } } })
+  }
+  const { api } = require(requestPath)
+  await assert.rejects(
+    () => api.post('/products/1/messages', { content: '' }),
+    err => err.code === 1001 && err.message === '留言内容 1-200 字'
+  )
 })

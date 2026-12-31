@@ -11,6 +11,8 @@ const config = require('./utils/config')
 
 /** 学校缓存键：`{ id, name }` 是唯一被承认的形状 */
 const SCHOOL_KEY = 'mk_school'
+/** 公共配置缓存键（用于冷启动同步读取单校模式开关与默认校，避免闪烁） */
+const PUBLIC_CONFIG_KEY = 'mk_public_config'
 
 /**
  * 学校对象归一化：**id 与 name 必须同时有效**才认，否则返回 null。
@@ -39,11 +41,23 @@ App({
     }
     // 静默把本地存的 token / 学校带上；token 有效性由第一个请求验证
     this.globalData.token = wx.getStorageSync('mk_token') || ''
+    // 读取本地公共配置缓存（仅同步读取，不发网络请求）
+    const cachedCfg = wx.getStorageSync(PUBLIC_CONFIG_KEY)
+    if (cachedCfg && typeof cachedCfg === 'object') {
+      this.globalData.publicConfig = cachedCfg
+    }
     // 学校缓存先校验再认：脏缓存（历史半截对象）直接清掉、视为「未选校」，
     // 交给首页引导重选——这是脏状态的唯一自愈入口
-    const cached = normalizeSchool(wx.getStorageSync(SCHOOL_KEY))
+    let cached = normalizeSchool(wx.getStorageSync(SCHOOL_KEY))
     if (!cached) {
       try { wx.removeStorageSync(SCHOOL_KEY) } catch (e) { /* 清缓存失败不影响启动 */ }
+    }
+    // 若缓存已明确为单校模式，游客态直接同步收敛到默认学校，冷启动零闪烁
+    const cfg = this.globalData.publicConfig
+    const defaultSchool = cfg && cfg.multiSchoolEnabled === false ? normalizeSchool(cfg.defaultSchool) : null
+    if (!this.globalData.token && defaultSchool && (!cached || String(cached.id) !== String(defaultSchool.id))) {
+      cached = defaultSchool
+      try { wx.setStorageSync(SCHOOL_KEY, defaultSchool) } catch (e) { /* 落盘失败不影响本次会话 */ }
     }
     this.globalData.school = cached
   },
@@ -52,8 +66,104 @@ App({
     demoMode: false,
     token: '',
     school: null, // { id, name } —— 游客与登录态共用；游客=纯本地，登录=token 签发
+    publicConfig: null, // GET /configs/public 缓存
     userInfo: null,
     __afterLogin: null // 登录成功后待执行的动作（requireLogin 拦截时暂存）
+  },
+
+  isMultiSchoolEnabled() {
+    if (this.globalData.demoMode) return true
+    if (this.globalData.publicConfig && typeof this.globalData.publicConfig.multiSchoolEnabled === 'boolean') {
+      return this.globalData.publicConfig.multiSchoolEnabled
+    }
+    return false
+  },
+
+  getDefaultSchool() {
+    const cfg = this.globalData.publicConfig
+    return normalizeSchool(cfg && cfg.defaultSchool)
+  },
+
+  /**
+   * 同步公共配置并按需执行单校默认对齐（单例去重，避免循环依赖 utils/request.js）。
+   */
+  ensurePublicConfig({ force = false } = {}) {
+    if (this.globalData.demoMode) {
+      return Promise.resolve({ multiSchoolEnabled: true, defaultSchool: null })
+    }
+    if (!force && this._publicConfigLoaded && this.globalData.publicConfig) {
+      return this.alignSingleSchool(this.globalData.publicConfig).then(() => this.globalData.publicConfig)
+    }
+    if (this._configPromise) return this._configPromise
+    this._configPromise = new Promise(resolve => {
+      wx.request({
+        url: config.BASE_URL + '/configs/public',
+        method: 'GET',
+        header: { 'Content-Type': 'application/json' },
+        success: res => {
+          const body = res && res.data
+          if (res && res.statusCode === 200 && body && body.code === 0 && body.data) {
+            const nextCfg = body.data
+            this.globalData.publicConfig = nextCfg
+            this._publicConfigLoaded = true
+            try { wx.setStorageSync(PUBLIC_CONFIG_KEY, nextCfg) } catch (e) { /* 缓存失败不影响运行 */ }
+            this.alignSingleSchool(nextCfg).then(() => resolve(nextCfg))
+            return
+          }
+          resolve(this.globalData.publicConfig || null)
+        },
+        fail: () => resolve(this.globalData.publicConfig || null)
+      })
+    }).finally(() => { this._configPromise = null })
+    return this._configPromise
+  },
+
+  /**
+   * 单校默认模式下对齐当前学校（游客直写本地，已登录自动 PUT /user/school 换签 token）。
+   */
+  alignSingleSchool(cfg) {
+    if (!cfg || cfg.multiSchoolEnabled !== false) return Promise.resolve()
+    const target = normalizeSchool(cfg.defaultSchool)
+    if (!target) return Promise.resolve()
+    const cur = this.globalData.school
+    if (cur && String(cur.id) === String(target.id) && cur.name === target.name) {
+      return Promise.resolve()
+    }
+    if (!this.globalData.token) {
+      this.setSchool(target)
+      return Promise.resolve()
+    }
+    if (this._alignSchoolPromise) return this._alignSchoolPromise
+    this._alignSchoolPromise = new Promise(resolve => {
+      wx.request({
+        url: config.BASE_URL + '/user/school',
+        method: 'PUT',
+        data: { schoolId: target.id },
+        header: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + this.globalData.token
+        },
+        success: res => {
+          const body = res && res.data
+          if (res && res.statusCode === 200 && body && body.code === 0 && body.data) {
+            const d = body.data
+            if (d.token) this.setToken(d.token)
+            const s = d.school || target
+            const saved = this.setSchool({ id: s.id || target.id, name: s.name || target.name })
+            if (this.globalData.userInfo && saved) {
+              this.globalData.userInfo = {
+                ...this.globalData.userInfo,
+                schoolId: saved.id,
+                schoolName: saved.name
+              }
+            }
+          }
+          resolve()
+        },
+        fail: () => resolve()
+      })
+    }).finally(() => { this._alignSchoolPromise = null })
+    return this._alignSchoolPromise
   },
 
   isLogged() {

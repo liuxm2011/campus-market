@@ -1,4 +1,4 @@
-const { api, clearAuth, isExplicitLogged, AUTH_STORAGE_KEYS } = require('../../utils/request')
+const { api, clearAuth, isExplicitLogged, markPhoneBound, AUTH_STORAGE_KEYS } = require('../../utils/request')
 const app = getApp()
 
 Page({
@@ -9,6 +9,7 @@ Page({
     cacheSize: '',
     version: 'v1.0',
     schoolName: '',
+    multiSchoolEnabled: false,
     logged: false,
     demoMode: false,
     contactPhone: '',
@@ -17,10 +18,12 @@ Page({
   },
 
   onShow() {
+    const defaultSchool = typeof app.getDefaultSchool === 'function' ? app.getDefaultSchool() : null
     this.setData({
       logged: isExplicitLogged(),
       demoMode: app.globalData.demoMode === true,
-      schoolName: app.globalData.school ? app.globalData.school.name : ''
+      multiSchoolEnabled: typeof app.isMultiSchoolEnabled === 'function' ? app.isMultiSchoolEnabled() : false,
+      schoolName: (app.globalData.school && app.globalData.school.name) || (defaultSchool && defaultSchool.name) || ''
     })
     this.loadMe()
     this.loadConfigs()
@@ -56,8 +59,19 @@ Page({
       this.setData({
         agreementVersion: c.agreementVersion || '',
         contactPhone: c.contactPhone || '',
-        serviceHours: '9:00–21:00'
+        serviceHours: '9:00–21:00',
+        ...(typeof c.multiSchoolEnabled === 'boolean' ? { multiSchoolEnabled: c.multiSchoolEnabled } : {})
       })
+      if (typeof app.ensurePublicConfig === 'function' && !app.globalData.demoMode) {
+        app.ensurePublicConfig().then(cfg => {
+          if (!cfg) return
+          const s = app.globalData.school || cfg.defaultSchool
+          this.setData({
+            multiSchoolEnabled: !!cfg.multiSchoolEnabled,
+            schoolName: (s && s.name) || this.data.schoolName
+          })
+        }).catch(() => {})
+      }
       if (c.privacyUrl) this._privacyUrl = c.privacyUrl
       if (c.agreementUrl) this._agreementUrl = c.agreementUrl
     }).catch(() => {})
@@ -89,6 +103,7 @@ Page({
     wx.switchTab({ url: '/pages/profile/index' })
   },
   goSchool() {
+    if (typeof app.isMultiSchoolEnabled === 'function' && !app.isMultiSchoolEnabled()) return
     wx.navigateTo({ url: '/pages/school-select/index?from=profile' })
   },
   goAlert() {
@@ -146,6 +161,7 @@ Page({
     const code = e.detail && e.detail.code
     if (!code) return   // 用户取消授权
     api.post('/user/phone', { code }).then(d => {
+      markPhoneBound()
       wx.showToast({ title: '已绑定', icon: 'success' })
       this.loadMe()
     }).catch(err => wx.showToast({ title: err.message || '绑定失败', icon: 'none' }))

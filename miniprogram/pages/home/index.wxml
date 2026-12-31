@@ -7,10 +7,13 @@
         <text wx:if="{{demoMode}}" class="home-demo">演示</text>
       </view>
       <view class="home-head-actions">
-        <button class="home-control school-btn" bindtap="goSchool" aria-label="{{schoolName ? '切换学校，当前为' + schoolName : '选择学校'}}">
+        <button wx:if="{{multiSchoolEnabled}}" class="home-control school-btn" bindtap="goSchool" aria-label="{{schoolName ? '切换学校，当前为' + schoolName : '选择学校'}}">
           <text class="school-name">{{schoolName || '选择学校'}}</text>
           <view class="mk-icon icon-down school-arrow"></view>
         </button>
+        <view wx:else class="home-control school-btn school-static">
+          <text class="school-name">{{schoolName || '萍乡学院'}}</text>
+        </view>
         <button class="home-control notice-btn" bindtap="goMessages" aria-label="{{unread ? '通知，有未读' : '通知'}}">
           <view class="mk-icon icon-bell notice-icon"></view>
           <view wx:if="{{unread}}" class="notice-dot"></view>
