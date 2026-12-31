@@ -1,3 +1,9 @@
+# 交接记录（HANDOFF.md）
+
+- 每次新开对话或由其他智能体接手本项目时，先阅读根目录 [HANDOFF.md](HANDOFF.md)，对齐当前运行态、已知部署坑位、最近变更和待办项。
+- 每次完成代码修改、Bug 修复、数据库迁移或服务器发布后，必须在 `HANDOFF.md` 的「变更交接日志」顶部追加一条记录（含日期、commit、改动内容、涉及文件、验证结果、线上部署状态），并同步更新「当前运行态」和「待办与未决项」。
+- 严禁在 `HANDOFF.md` 中写入密码、私钥、Token、AppSecret 或 API Key 等敏感凭证。
+
 # 小程序皮肤管理
 
 - 修改小程序页面、主题图片、原生导航栏或自定义底栏前，读取 [皮肤清单](design/xiaoduangong/themes/skin-manifest.json) 和 [营地篝火方案](design/xiaoduangong/themes/campfire-ui-plan.md)。

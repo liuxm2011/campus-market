@@ -1,0 +1,103 @@
+# 项目交接记录（HANDOFF.md）
+
+> 每次新开对话或由其他智能体接手时，先阅读本文件对齐当前运行态、最近改动和待办项。每次完成代码修改、Bug 修复、数据库迁移或服务器发布后，必须在「变更交接日志」顶部追加一条记录，并同步刷新「当前运行态」和「待办与未决项」。严禁写入密码、密钥、Token、AppSecret 等敏感凭证。
+
+## 当前运行态（截至 2026-12-31）
+
+| 项目 | 当前状态 |
+| --- | --- |
+| 分支与提交 | `main`（已与 `origin/main` 同步；最新业务代码 `376f8c0`，发布记录 `0476ee0`） |
+| 业务模式 | 纯信息撮合 v2.0（已移除在线交易、订单、退款、结算域），极简 AI 发布 V1 |
+| 学校模式 | **单校默认模式**（`mk.school.multi_enabled=0`，`mk.school.default_name=萍乡学院`，线上 `id=688`）。后台把 `mk.school.multi_enabled` 改为 `1` 即可免发版恢复选校页 |
+| 登录与手机号 | **新老用户 1 次点击微信一键登录**（未勾协议弹确认框「同意并登录」直通，取消登录页强制第二步绑手机号）。手机号门槛仅保留在发布闲置/求购提交时（`?mode=phone`，暂不绑定不清空登录态） |
+| 小程序皮肤 | 营地篝火（`campfire`）17/17 页全覆盖，4 项自定义底栏；`miniprogram/assets/campfire/` 全部 11 张运行图已转为压缩 `.png` 并加入 `packOptions.include` |
+| 生产服务器 | SSH 别名 `campus-market`（`root@101.37.78.97`，专用密钥 `~/.ssh/campus_market_ed25519`），部署目录 `/opt/campus-market` |
+| 线上服务状态 | `mk-backend`、`mk-mysql`、`mk-redis` 均运行且健康，宿主 `nginx` 为 `active`；对外接口 `https://hyfastservice.com/mk/api` |
+| 数据库迁移 | Flyway 已执行至 **`V15`**（`V14` 放宽售价 `>=0` 与预算可空；`V15` 单校默认模式配置），`ct_config` 共 37 个键 |
+| 线上运行包 | 已部署 commit `376f8c0`（`/opt/campus-market/jar/campus-market.jar`，旧包已备份） |
+
+### 生产发布注意事项（实踩坑位）
+
+- 服务器为 `docker-compose 1.29.2`（带横杠）搭配 Docker 29，执行 `docker-compose up -d --force-recreate` 会报 `KeyError: 'ContainerConfig'`。
+- 标准发版步骤：
+  1. 本地 JDK 17 打包：`JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home mvn -f server/pom.xml -DskipTests clean package`
+  2. 备份旧包并上传新包至 `/opt/campus-market/jar/campus-market.jar.new`
+  3. 原子替换后先删除旧 `mk-backend` 容器（数据全在宿主机 bind mount），再重建：
+     `cd /opt/campus-market && mv jar/campus-market.jar.new jar/campus-market.jar && docker rm -f mk-backend && docker-compose up -d --no-deps backend`
+  4. 验收：`https://hyfastservice.com/mk/api/health`、`configs/public`、`products?guestSchoolId=688` 以及 `mk_schema_history`。
+
+### 常用本地验证命令
+
+- 后端测试（本机默认 JDK 23 限制 Mockito self-attach，请切 JDK 17 + byte-buddy agent）：
+  `JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home mvn -f server/pom.xml test -DargLine="-javaagent:$HOME/.m2/repository/net/bytebuddy/byte-buddy-agent/1.17.8/byte-buddy-agent-1.17.8.jar"`
+- 后端编译（仓库提交门禁）：
+  `JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home mvn -f server/pom.xml -DskipTests compile`
+- 小程序回归、皮肤与跨引用检查（从仓库根目录执行）：
+  `node tools/check-miniapp-skin.js --theme campfire --complete && node tools/check-wxml-fields.js && (cd miniprogram && node tools/check-cross-refs.js && for f in tools/test-*.js; do node "$f" || exit 1; done)`
+
+## 待办与未决项
+
+- [ ] **小程序体验版上传与真机验收**：在微信开发者工具上传包含 `376f8c0` 的新版体验版，关闭调试模式真机复测：冷启动直进萍乡学院、1 次点击微信登录、发布面议（0 元）、找同学点相关闲置跳转无乱码、私信发单字符 `?`、iOS 底栏图标与 Logo 显示。
+- [ ] **核对生产 AI 模型配置**：服务器 `/opt/campus-market/.env` 中 `AI_API_KEY` 已配置，但 `AI_MODEL` 当前仍为 `doubao-seed-2-1-lite-260915`（代码默认及实测推荐 `doubao-seed-2.0-mini`），确认是否需要切换并重建容器。
+- [ ] **补齐无结果插画**：搜索页与选校页无结果状态待补营地篝火专用「找不到」插画。
+- [ ] **提审前替换订阅模板 ID**：将 `miniprogram/utils/config.js` 的 `SUBSCRIBE_TMPL_PRICE_DROP` 替换为正式模板 ID。
+
+## 变更交接日志（按时间倒序）
+
+### 2026-12-31 · `0476ee0` · 生产后端发布与 SSH 免密配置
+
+- **内容**：生成 `~/.ssh/campus_market_ed25519` 并配置 `root@101.37.78.97` 免密公钥与 `~/.ssh/config` 别名 `campus-market`；打包并部署 commit `376f8c0` 至 `/opt/campus-market/jar/campus-market.jar`；备份旧包，用 `docker rm` + `docker-compose up -d --no-deps backend` 绕开 `ContainerConfig` 兼容报错。
+- **验证**：Flyway 自动从 `V13` 迁至 `V15`（`V14`、`V15` 均 `success=1`）；`ct_config` 自检 37 键；实测线上 `health`、`configs/public`（`multiSchoolEnabled=false`、`defaultSchool={id:688,name:"萍乡学院"}`）、`products?guestSchoolId=688` 全返回 200 且 `code=0`。
+- **关键文件**：`Task.md`。
+- **线上状态**：后端已上线生效。
+
+### 2026-12-31 · `376f8c0` · 单校默认萍乡学院、1 次点击登录及修复学生反馈 3 个 Bug
+
+- **单校默认模式**：新增 Flyway `V15__single_school_default.sql`（同步 `sql/data.sql`）写入 `mk.school.multi_enabled=0`、`mk.school.default_name=萍乡学院`；`SchoolMapper`/`SchoolService` 新增按校名查启用学校；`GET /configs/public` 新增 `multiSchoolEnabled` 与 `defaultSchool`；`UserService.login` 自动绑定或将旧账号统一切回默认学校；小程序 `app.ensurePublicConfig()` 自动对齐学校（游客直写本地，已登录自动 `PUT /user/school` 换签 token），首页/我的/设置收起切校入口，保留 `pages/school-select/index` 供后台免发版恢复。
+- **1 次点击微信登录**：移除登录页强制第二步绑手机号；未勾协议点登录时弹确认框「同意并登录」直通；`request.requireLogin(afterLogin, { requirePhone })` 默认不拦手机号，仅发布闲置/求购提交时传 `requirePhone: true` 进 `?mode=phone`，暂不绑定不清空登录态。
+- **修复学生反馈的 3 个 Bug**：
+  1. 找同学点相关闲置后搜索框填入 `%E6%95%B0%E7%A0%81` 且 0 结果：根因为 `wanted-detail/index.js` 同时传了 `kw` 和 `categoryId`，`search/index.js` 未解码。修复为有 `categoryId` 时只传 `browse=1&categoryId=...`，并在 `search`、`publish-wanted`、`school-select` 补安全 `decodeURIComponent`。
+  2. 发布点面议提示「售价不能为 0」：确认本地 `c25b36a` 与 `V14` 已放宽允许 `0`，根因为线上此前停在 `V13` 旧包；统一前端 `body.price` 为字符串 `'0'`，补 `ProductNegotiablePriceTest`。
+  3. 私信发单字符 `?` 报「参数有误，请检查后重试」：根因为 `MessageRequest` 与 `ProductMessageService` 要求最短 2 字，且 `request.js` 未解析 `GlobalExceptionHandler` 平铺 `1001` `data` 字段错误。修复为放宽至 `1-200` 字并修复 `handleBody` 错误提取。
+- **验证**：后端 `mvn test` 143/143、`mvn -DskipTests compile` 通过；小程序 11 个改动 JS `node --check` 通过；7 套回归测试全过；皮肤校验 17/17；跨引用检查 0 错误。
+- **关键文件**：`V15__single_school_default.sql`、`UserService.java`、`ConfigController.java`、`PublicConfigVO.java`、`SchoolMapper.java`、`SchoolService.java`、`ProductMessageController.java`、`ProductMessageService.java`、`miniprogram/app.js`、`miniprogram/utils/request.js`、`miniprogram/pages/login/`、`miniprogram/pages/home/`、`miniprogram/pages/profile/`、`miniprogram/pages/settings/`、`miniprogram/pages/wanted-detail/`、`miniprogram/pages/search/`、`document/api/openapi.yaml`、`document/api/06_接口设计说明书_campus-market_v1.0.md`、`Frontend.md`、`Task.md`。
+- **线上状态**：后端已随 `0476ee0` 部署；小程序端待上传体验版。
+
+### 2026-12-31 · `39c2b00` · 重写 README 文档
+
+- **内容**：同步纯信息撮合 v2.0、营地篝火 17 页皮肤、极简发布 V1、iOS PNG 运行图修复及本地演示/全栈启动与质量门禁命令。
+- **关键文件**：`README.md`。
+- **线上状态**：仅文档变更。
+
+### 2026-12-31 · `3015abc` · 修复 iOS 真机营地篝火图标与 Logo 空白
+
+- **内容**：将 `miniprogram/assets/campfire/` 全部 11 张运行图由 `.webp` 转为保留透明通道的压缩 `.png`（131.3 KB → 126.0 KB）；同步更新 15 个 WXML、`custom-tab-bar/index.js`、`skin-manifest.json`；在 `miniprogram/project.config.json` 的 `packOptions.include` 显式纳入 `assets/campfire` 防止误裁剪；在 `tools/check-miniapp-skin.js` 禁用主题运行图 `.webp`。
+- **线上状态**：小程序端待随新版体验版一起上传验证。
+
+### 2026-12-31 · `5a83028` · 出闲置 AI 识图非商品容错
+
+- **内容**：`/ai/publish-suggest` 新增 `recognized` 字段与 `isItem` 判定；非商品图（截图/文档等）、读图失败或 AI 不可用时一律返回 `recognized=false`，不再回填通用模板；小程序展示「无法识别」横幅与提示，清掉此前 AI 预填内容并保留用户手填。
+- **验证**：`AiRulesTest` 10 项、`test-ux-fixes.js` 11 项通过，真实模型实测截图 `isItem=false`、实拍商品 `isItem=true`。
+- **关键文件**：`AiService.java`、`AiVO.java`、`miniprogram/pages/publish/`、`document/api/`。
+- **线上状态**：后端已随 `0476ee0` 部署；小程序端待上传体验版。
+
+### 2026-12-31 · `c25b36a` · 极简发布 V1 重构与 `doubao-seed-2.0-mini` 升级
+
+- **内容**：新增 Flyway `V14__relax_publish_price_budget.sql` 放宽售价 `>=0`（`0`=面议）与求购预算可空；升级 `POST /ai/publish-suggest` 输出结构化分类/成色/参考价/风控；新增 `POST /ai/wanted-parse` 解析一句话需求；默认模型切换为 `doubao-seed-2.0-mini`（关思考多模态）；重构出闲置与找物品/找人帮忙页面，全站适配「面议」展示。
+- **关键文件**：`V14__relax_publish_price_budget.sql`、`server/.../module/ai/`、`miniprogram/pages/publish/`、`miniprogram/pages/publish-wanted/`。
+- **线上状态**：后端与 `V14` 已随 `0476ee0` 部署（待确认生产 `.env` 的 `AI_MODEL` 是否切换）；小程序端待上传体验版。
+
+### 2026-12-31 · `d20838d` · 营地篝火 17/17 视觉收口与浏览转化体验修复
+
+- **内容**：补齐剩余 8 页主题接入，统一暖棕底色 `#FFF7E9` 与 4 项自定义底栏（「通知」升级为标准二级页）；修复闲置详情静默刷新、卖家展示、底栏层级、搜索双返回键与分类筛选、提醒设置游客返回死循环等体验问题，新增 `miniprogram/tools/test-ux-fixes.js`。
+- **线上状态**：小程序端待上传体验版。
+
+### 2026-12-30 · `9a0d266` · 安全与提审合规加固
+
+- **内容**：补齐管理员自助改密与超管重置密码、管理端独立 24h JWT、`X-Real-IP` 审计、`WxApiClient` Redis 读降级、`ContentGuard` 去违禁词回显；新增静态法务页 `deploy/legal/`；修复小程序举报入口、协议隐私区分、选校客服按钮与登录半态。
+- **线上状态**：后端已上线。
+
+### 2026-12-30 · `c0d46f4` · 纯信息撮合 v2.0 主线合流
+
+- **内容**：合并纯信息撮合主线（Flyway `V9–V13`，移除订单/支付/退款/结算域）、17 页小程序、品牌分享卡、资料中心联系方式自动带入、恢复 `UploadController`，并保留小短弓营地篝火皮肤与本地演示服务/Docker Compose。
+- **线上状态**：后端已上线。
