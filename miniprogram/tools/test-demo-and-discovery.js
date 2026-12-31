@@ -99,6 +99,25 @@ test('普通编译以及真机和体验版误带演示参数时沿用原服务',
   }
 })
 
+test('模拟器 remote=1 连接线上服务器并清理上一环境缓存', async () => {
+  const ctx = start({ query: { remote: '1' } })
+  assert.equal(ctx.app.globalData.remoteMode, true)
+  assert.equal(ctx.request.imgUrl('/mk/upload/a.jpg'), 'https://hyfastservice.com/mk/upload/a.jpg')
+  await ctx.request.api.get('/categories')
+  assert.equal(ctx.calls[0].url.origin, 'https://hyfastservice.com')
+  assert.equal(ctx.storage.get('mk_sim_env'), 'remote')
+  // 从 remote 切回 local 时应清理上一环境的 token / 学校 / 公共配置缓存
+  ctx.storage.set('mk_token', 'remote-token')
+  ctx.storage.set('mk_school', { id: 688, name: '萍乡学院' })
+  ctx.storage.set('mk_public_config', { multiSchoolEnabled: false })
+  ctx.app.onLaunch({ query: {} })
+  assert.equal(ctx.app.globalData.remoteMode, false)
+  assert.equal(ctx.storage.get('mk_sim_env'), 'local')
+  assert.equal(ctx.storage.get('mk_token'), undefined)
+  assert.equal(ctx.storage.get('mk_school'), undefined)
+  assert.equal(ctx.storage.get('mk_public_config'), undefined)
+})
+
 test('技能筛选第一页无命中时可继续翻页', async () => {
   const { calls } = start({
     query: { demo: '1' },

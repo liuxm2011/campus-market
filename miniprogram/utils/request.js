@@ -20,8 +20,14 @@ function isDemo() {
   return config.IS_LOCAL_SIMULATOR && !!app().globalData.demoMode
 }
 
+function isRemote() {
+  return config.IS_LOCAL_SIMULATOR && !!app().globalData.remoteMode
+}
+
 function baseUrl() {
-  return isDemo() ? config.DEMO_ORIGIN + '/mk/api' : config.BASE_URL
+  if (isDemo()) return config.DEMO_ORIGIN + '/mk/api'
+  if (isRemote()) return config.REMOTE_ORIGIN + '/mk/api'
+  return config.BASE_URL
 }
 
 /**
@@ -33,7 +39,10 @@ function baseUrl() {
 function imgUrl(u) {
   if (!u) return u
   if (/^https?:\/\//.test(u) || /^(wxfile|http):\/\//.test(u)) return u
-  if (u.startsWith('/')) return (isDemo() ? config.DEMO_ORIGIN : config.IMG_BASE) + u
+  if (u.startsWith('/')) {
+    const origin = isDemo() ? config.DEMO_ORIGIN : (isRemote() ? config.REMOTE_ORIGIN : config.IMG_BASE)
+    return origin + u
+  }
   return u
 }
 

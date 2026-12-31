@@ -13,6 +13,7 @@ const origin = isLocalSimulator ? 'http://127.0.0.1:18082' : 'https://hyfastserv
 const config = {
   IS_LOCAL_SIMULATOR: isLocalSimulator,
   DEMO_ORIGIN: 'http://127.0.0.1:18083',
+  REMOTE_ORIGIN: 'https://hyfastservice.com',
   BASE_URL: origin + '/mk/api',
 
   /**

@@ -4,10 +4,9 @@
   "condition": {
     "miniprogram": {
       "list": [
-        { "name": "小短弓 · 真实微信登录（本地后端）", "pathName": "pages/login/index", "query": "", "scene": null },
-        { "name": "小短弓 · 演示首页", "pathName": "pages/home/index", "query": "demo=1", "scene": null },
-        { "name": "小短弓 · 演示游客", "pathName": "pages/home/index", "query": "demo=1&guest=1", "scene": null },
-        { "name": "小短弓 · 演示搜索空状态", "pathName": "pages/search/index", "query": "demo=1&kw=投影仪", "scene": null }
+        { "name": "小短弓 · 线上服务器（真实数据）", "pathName": "pages/home/index", "query": "remote=1", "scene": null },
+        { "name": "小短弓 · 线上服务器（登录页）", "pathName": "pages/login/index", "query": "remote=1", "scene": null },
+        { "name": "小短弓 · 演示首页", "pathName": "pages/home/index", "query": "demo=1", "scene": null }
       ]
     }
   },
@@ -26,6 +25,7 @@
     "compileHotReLoad": true,
     "checkInvalidKey": true,
     "ignoreDevUnusedFiles": true,
-    "bigPackageSizeSupport": false
+    "bigPackageSizeSupport": false,
+    "useGlassEaselForWxml": false
   }
 }

@@ -43,6 +43,13 @@
 
 ## 变更交接日志（按时间倒序）
 
+### 2026-12-31 · 本次提交 · 模拟器支持 `remote=1` 直连线上服务器后端
+
+- **问题原因**：`miniprogram/utils/config.js` 在开发者工具模拟器（`develop`）默认请求本地网关 `http://127.0.0.1:18082/mk/api`；本地库停在旧结构（`configCount=35`，萍乡学院 `688` 下 0 件商品），导致模拟器看不到线上数据。
+- **改动**：`config.js` 新增 `REMOTE_ORIGIN`；`app.js` 与 `request.js` 新增仅限模拟器的 `remoteMode`（`?remote=1`），并在 `local`/`remote` 环境切换时自动清理 `mk_token`/`mk_logged_explicit`/`mk_phone_checked`/`mk_public_config`/`mk_school` 防串环境 401；`project.private.config.json` 恢复编译模式「小短弓 · 线上服务器（真实数据）」「小短弓 · 线上服务器（登录页）」「小短弓 · 演示首页」。
+- **验证**：`check-miniapp-skin.js --theme campfire --complete`（17/17）、`check-wxml-fields.js`、`check-cross-refs.js`（0 错误）及 7 套 `test-*.js`（含新增 `remote=1` 与切环境清缓存用例，共 93 项）全过。
+- **线上状态**：仅影响模拟器开发联调；真机与体验/正式版行为不变。线上核验：`products?guestSchoolId=688` 返回 20 件真实商品，`wanted?guestSchoolId=688` 当前为 0 条。
+
 ### 2026-12-31 · `70aff5b`（及本次文档更新） · 生产 `AI_MODEL` 切换、补齐「找不到」插画并上传小程序 `2.1.0`
 
 - **生产 AI 模型切换**：在 `campus-market` 实测 `doubao-seed-2-1-lite-260915` 耗时 `1.05s`、`doubao-seed-2.0-mini` 耗时 `0.44s`（均 HTTP 200）；备份 `/opt/campus-market/.env` 后将 `AI_MODEL` 切换为 `doubao-seed-2.0-mini` 并以 `docker rm -f mk-backend && docker-compose up -d --no-deps backend` 重建容器，容器 `healthy`（启动 `9.68s`），`printenv AI_MODEL` 确认生效，`/mk/api/health` 与 `/mk/api/configs/public` 正常。

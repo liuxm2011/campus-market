@@ -35,9 +35,23 @@ App({
     const query = options.query || {}
     if (config.IS_LOCAL_SIMULATOR && query.demo === '1') {
       this.globalData.demoMode = true
+      this.globalData.remoteMode = false
       this.globalData.token = query.guest === '1' ? '' : 'xiaoduangong-demo-1'
       this.globalData.school = { id: 1, name: '北京大学' }
       return
+    }
+    this.globalData.demoMode = false
+    this.globalData.remoteMode = !!(config.IS_LOCAL_SIMULATOR && query.remote === '1')
+    // 模拟器在本地网关与线上服务器之间切换时，清掉上一环境的鉴权与学校缓存，避免签名不匹配 401
+    if (config.IS_LOCAL_SIMULATOR) {
+      const simEnv = this.globalData.remoteMode ? 'remote' : 'local'
+      const prevEnv = wx.getStorageSync('mk_sim_env')
+      if (prevEnv && prevEnv !== simEnv) {
+        ['mk_token', 'mk_logged_explicit', 'mk_phone_checked', PUBLIC_CONFIG_KEY, SCHOOL_KEY].forEach(k => {
+          try { wx.removeStorageSync(k) } catch (e) { /* 清缓存失败不影响启动 */ }
+        })
+      }
+      try { wx.setStorageSync('mk_sim_env', simEnv) } catch (e) { /* 落盘失败不影响启动 */ }
     }
     // 静默把本地存的 token / 学校带上；token 有效性由第一个请求验证
     this.globalData.token = wx.getStorageSync('mk_token') || ''
@@ -64,6 +78,7 @@ App({
 
   globalData: {
     demoMode: false,
+    remoteMode: false,
     token: '',
     school: null, // { id, name } —— 游客与登录态共用；游客=纯本地，登录=token 签发
     publicConfig: null, // GET /configs/public 缓存
@@ -84,6 +99,12 @@ App({
     return normalizeSchool(cfg && cfg.defaultSchool)
   },
 
+  apiOrigin() {
+    if (config.IS_LOCAL_SIMULATOR && this.globalData.demoMode) return config.DEMO_ORIGIN
+    if (config.IS_LOCAL_SIMULATOR && this.globalData.remoteMode) return config.REMOTE_ORIGIN
+    return config.IMG_BASE
+  },
+
   /**
    * 同步公共配置并按需执行单校默认对齐（单例去重，避免循环依赖 utils/request.js）。
    */
@@ -97,7 +118,7 @@ App({
     if (this._configPromise) return this._configPromise
     this._configPromise = new Promise(resolve => {
       wx.request({
-        url: config.BASE_URL + '/configs/public',
+        url: this.apiOrigin() + '/mk/api/configs/public',
         method: 'GET',
         header: { 'Content-Type': 'application/json' },
         success: res => {
@@ -136,7 +157,7 @@ App({
     if (this._alignSchoolPromise) return this._alignSchoolPromise
     this._alignSchoolPromise = new Promise(resolve => {
       wx.request({
-        url: config.BASE_URL + '/user/school',
+        url: this.apiOrigin() + '/mk/api/user/school',
         method: 'PUT',
         data: { schoolId: target.id },
         header: {
