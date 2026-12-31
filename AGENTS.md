@@ -4,6 +4,12 @@
 - 每次完成代码修改、Bug 修复、数据库迁移或服务器发布后，必须在 `HANDOFF.md` 的「变更交接日志」顶部追加一条记录（含日期、commit、改动内容、涉及文件、验证结果、线上部署状态），并同步更新「当前运行态」和「待办与未决项」。
 - 严禁在 `HANDOFF.md` 中写入密码、私钥、Token、AppSecret 或 API Key 等敏感凭证。
 
+# 凭证与服务器资料（Notion）
+
+- 开发相关的所有凭证信息、服务器信息等重要资料，存放在仓库所有者的 Notion 中（路径：`账号与服务配置 / 小短工`）。
+- 需要查找相关资料时，可在本机通过 Notion MCP 进行查询（如 `notion-search` / `notion-fetch`）。
+- 查询到的任何密码、私钥、Token、AppSecret、API Key 等敏感凭证严禁写入仓库文件、`HANDOFF.md`、提交日志或直接回显到聊天回复中。
+
 # 小程序皮肤管理
 
 - 修改小程序页面、主题图片、原生导航栏或自定义底栏前，读取 [皮肤清单](design/xiaoduangong/themes/skin-manifest.json) 和 [营地篝火方案](design/xiaoduangong/themes/campfire-ui-plan.md)。

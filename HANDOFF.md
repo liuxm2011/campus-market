@@ -44,6 +44,13 @@
 
 ## 变更交接日志（按时间倒序）
 
+### 2026-12-31 · 本次提交 · 在 AGENTS.md 补充 Notion MCP 资料查询指引
+
+- **内容**：在 `AGENTS.md` 新增「凭证与服务器资料（Notion）」章节，说明开发相关凭证与服务器信息存放在仓库所有者的 Notion 中（`账号与服务配置 / 小短工`），需要时可在本机通过 Notion MCP 查询，并重申严禁将敏感凭证写入仓库或回复。
+- **关键文件**：`AGENTS.md`、`HANDOFF.md`。
+- **验证**：已核对 `git diff`。
+- **线上状态**：仅文档变更。
+
 ### 2026-12-31 · `0476ee0` · 生产后端发布与 SSH 免密配置
 
 - **内容**：生成 `~/.ssh/campus_market_ed25519` 并配置 `root@101.37.78.97` 免密公钥与 `~/.ssh/config` 别名 `campus-market`；打包并部署 commit `376f8c0` 至 `/opt/campus-market/jar/campus-market.jar`；备份旧包，用 `docker rm` + `docker-compose up -d --no-deps backend` 绕开 `ContainerConfig` 兼容报错。
