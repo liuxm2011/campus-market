@@ -3,8 +3,10 @@ const fmt = require('../../utils/fmt')
 const { composeShareImage } = require('../../utils/share-card')
 const app = getApp()
 
-/** 审核合规：暂下线站内一对一私信 UI（避免触发社交-陌生人交友类目要求），统一通过「查看联系方式」沟通 */
-const PRIVATE_MSG_ENABLED = false
+/** 商品交易咨询功能开关（去聊天化表单形态，无 3 秒实时轮询） */
+const PRIVATE_MSG_ENABLED = true
+
+const QUICK_QUESTIONS = ['还在吗？', '哪里方便面交？', '可以小刀吗？', '什么时候方便取？']
 
 /** 成色枚举名 → 中文（ProductEnums.Cond；首页/收藏页同口径） */
 const COND_TEXT = { NEW: '全新', LIKE_NEW: '几乎全新', LIGHT_USED: '轻微使用', HEAVY_USED: '明显使用' }
@@ -30,9 +32,9 @@ Page({
     contactRows: [],
     // 举报确认弹窗
     showReportModal: false,
-    // 私密留言：商品详情内嵌线程弹层（仅买家卖家双方可见）
+    // 商品交易咨询：去聊天化表单弹窗（仅买卖双方可见，无实时轮询）
     showMsgSheet: false,
-    msgView: 'thread',     // sessions=会话列表（卖家多买家）/ thread=单人线程
+    msgView: 'thread',     // sessions=咨询记录列表（卖家多买家）/ thread=问答记录
     msgSessions: [],
     msgPeerId: '',
     msgPeerNick: '',
@@ -40,9 +42,7 @@ Page({
     msgUnread: 0,
     msgInput: '',
     msgSending: false,
-    msgKbH: 0,
-    msgSheetH: 0,
-    winH: 0,
+    quickQuestions: QUICK_QUESTIONS,
     // 消息中心跳入定位：targetPath 带 msg=消息id，onShow 自动开弹层并滚动到该条
     msgFocusId: '',
     msFocusView: ''
@@ -67,11 +67,6 @@ Page({
       const focusId = this.data.msgFocusId
       this.setData({ msgFocusId: '' })
       this.onOpenMessages(focusId)
-      return
-    }
-    if (PRIVATE_MSG_ENABLED && this.data.showMsgSheet && this.data.msgView === 'thread' && this.data.msgPeerId) {
-      this.pollMessages()
-      this.startMsgPolling()
     }
   },
 
@@ -265,7 +260,7 @@ Page({
     })
   },
 
-  /* ---------------- 私密留言（v1.5 / v1.6 分组会话 + v1.9 3s 增量轮询） ---------------- */
+  /* ---------------- 商品交易咨询（去聊天化表单，无实时轮询） ---------------- */
 
   async onOpenMessages(e) {
     const focusMsgId = typeof e === 'string'
@@ -279,11 +274,20 @@ Page({
       }
       if (!(await requireLogin('message'))) return
     }
-    if (!this.data.winH) {
-      this.setData({ winH: wx.getSystemInfoSync().windowHeight })
-    }
     this.setData({ showMsgSheet: true })
     this.loadSessions(focusMsgId)
+  },
+
+  onRefreshMessages() {
+    if (!this.data.msgPeerId) return
+    this.loadMessages()
+    wx.showToast({ title: '已刷新', icon: 'none', duration: 800 })
+  },
+
+  onPickQuickQuestion(e) {
+    const text = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.text) || ''
+    if (!text) return
+    this.setData({ msgInput: text })
   },
 
   loadSessions(focusMsgId) {
@@ -333,11 +337,9 @@ Page({
   openSession(peerId, peerNick, focusMsgId) {
     this.setData({ msgView: 'thread', msgPeerId: peerId, msgPeerNick: peerNick || '', msFocusView: '' })
     this.loadMessages(focusMsgId)
-    this.startMsgPolling()
   },
 
   backToSessions() {
-    this.stopMsgPolling()
     this.setData({ msgView: 'sessions' })
     this.loadSessions()
   },
@@ -375,26 +377,6 @@ Page({
       })
   },
 
-  startMsgPolling() {
-    this.stopMsgPolling()
-    this._msgTimer = setInterval(() => this.pollMessages(), 3000)
-  },
-
-  stopMsgPolling() {
-    if (this._msgTimer) {
-      clearInterval(this._msgTimer)
-      this._msgTimer = null
-    }
-  },
-
-  pollMessages() {
-    const peerId = this.data.msgPeerId
-    if (!peerId || !this.data.showMsgSheet || this.data.msgView !== 'thread') return
-    const list = this.data.msgList
-    const afterId = list.length ? list[list.length - 1].id : undefined
-    this.loadMessages(null, afterId)
-  },
-
   markSessionRead() {
     const peerId = this.data.msgPeerId
     if (!peerId) return
@@ -416,59 +398,21 @@ Page({
   },
 
   closeMsgSheet() {
-    this.stopMsgPolling()
-    this.unlistenKeyboard()
-    this.setData({ showMsgSheet: false, msgKbH: 0, msgSheetH: 0, msgView: 'sessions', msgPeerId: '', msgPeerNick: '' })
+    this.setData({ showMsgSheet: false, msgView: 'sessions', msgPeerId: '', msgPeerNick: '' })
   },
 
   onMsgInput(e) {
     this.setData({ msgInput: e.detail.value })
   },
 
-  onKbChange(e) {
-    const h = (e && (e.detail ? e.detail.height : e.height)) || 0
-    const winH = this.data.winH || wx.getSystemInfoSync().windowHeight
-    this.setData({
-      msgKbH: h,
-      msgSheetH: h > 0 ? Math.max(winH - h, 0) : 0
-    })
-  },
+  onHide() {},
 
-  onInputFocus() {
-    if (this._kbLis) return
-    this._kbLis = res => this.onKbChange(res)
-    wx.onKeyboardHeightChange(this._kbLis)
-  },
-
-  onInputBlur() {
-    this.unlistenKeyboard()
-    setTimeout(() => {
-      if (!this.data.showMsgSheet) return
-      this.setData({ msgKbH: 0, msgSheetH: 0 })
-    }, 250)
-  },
-
-  unlistenKeyboard() {
-    if (this._kbLis) {
-      wx.offKeyboardHeightChange(this._kbLis)
-      this._kbLis = null
-    }
-  },
-
-  onHide() {
-    this.stopMsgPolling()
-    this.unlistenKeyboard()
-  },
-
-  onUnload() {
-    this.stopMsgPolling()
-    this.unlistenKeyboard()
-  },
+  onUnload() {},
 
   async onSendMsg() {
     const content = (this.data.msgInput || '').trim()
     if (!content) {
-      wx.showToast({ title: '请输入留言内容', icon: 'none' })
+      wx.showToast({ title: this.data.p.isOwner ? '请输入回复内容' : '请输入咨询内容', icon: 'none' })
       return
     }
     if (this.data.msgSending) return
@@ -478,7 +422,7 @@ Page({
         const target = [...this.data.msgList].reverse().find(x => !x.isMine)
         if (!target) {
           this.setData({ msgSending: false })
-          wx.showToast({ title: '暂无买家留言可回复', icon: 'none' })
+          wx.showToast({ title: '暂无买家咨询可回复', icon: 'none' })
           return
         }
         await api.post(`/messages/${target.id}/reply`, { content })
@@ -487,9 +431,9 @@ Page({
       }
       this.setData({ msgInput: '' })
       this.loadMessages()
-      wx.showToast({ title: '已发送', icon: 'none' })
+      wx.showToast({ title: this.data.p.isOwner ? '已提交回复' : '已提交咨询', icon: 'none' })
     } catch (e) {
-      wx.showToast({ title: e.message || '发送失败', icon: 'none' })
+      wx.showToast({ title: e.message || '提交失败', icon: 'none' })
     } finally {
       this.setData({ msgSending: false })
     }

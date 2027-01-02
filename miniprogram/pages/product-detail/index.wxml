@@ -163,12 +163,20 @@
       </view>
       <block wx:if="{{p.isOwner}}">
         <view class="btn grow" bindtap="onManage">管理我的商品</view>
+        <view class="btn btn-soft grow msg-btn" bindtap="onOpenMessages">
+          商品咨询
+          <view wx:if="{{msgUnread > 0}}" class="msg-btn-dot">{{msgUnread > 99 ? '99+' : msgUnread}}</view>
+        </view>
       </block>
       <block wx:elif="{{p.contactBlockedReason}}">
         <view class="btn grow btn-disabled">{{p.contactBlockedReason || '暂不可联系'}}</view>
       </block>
       <block wx:else>
         <view class="btn grow" bindtap="onContactSeller">查看联系方式</view>
+        <view class="btn btn-soft grow msg-btn" bindtap="onOpenMessages">
+          咨询此商品
+          <view wx:if="{{msgUnread > 0}}" class="msg-btn-dot">{{msgUnread > 99 ? '99+' : msgUnread}}</view>
+        </view>
       </block>
     </view>
     <view class="actionbar-holder"></view>
@@ -179,8 +187,8 @@
   <view wx:if="{{showLoginModal}}" class="sheet login-modal">
     <view class="lm-grip"></view>
     <image class="lm-art" src="/assets/campfire/badge.png" mode="aspectFit" aria-hidden="true" />
-    <view class="lm-title">{{loginFrom === 'contact' ? '登录后即可查看联系方式' : '登录后即可收藏'}}</view>
-    <view class="lm-sub">{{loginFrom === 'contact' ? '联系前需登录，双方都是本校同学' : '收藏后可在「我的」中随时找回'}}</view>
+    <view class="lm-title">{{loginFrom === 'contact' ? '登录后即可查看联系方式' : (loginFrom === 'message' ? '登录后即可咨询此商品' : '登录后即可收藏')}}</view>
+    <view class="lm-sub">{{loginFrom === 'contact' ? '联系前需登录，双方都是本校同学' : (loginFrom === 'message' ? '仅用于沟通成色、议价与校内交接，提交后将通知卖家' : '收藏后可在「我的」中随时找回')}}</view>
     <view class="btn block lm-go" bindtap="goLoginFromModal">去登录</view>
     <view class="lm-later tap" bindtap="closeLoginModal">先逛逛</view>
   </view>
@@ -221,5 +229,111 @@
       bindtap="closeReportModal"
     >联系在线客服举报</button>
     <view class="rs-cancel tap" bindtap="closeReportModal">取消</view>
+  </view>
+
+  <!-- 商品交易咨询弹层（去聊天化表单 + 快捷提问，无实时轮询） -->
+  <view wx:if="{{showMsgSheet}}" class="mask" bindtap="closeMsgSheet"></view>
+  <view wx:if="{{showMsgSheet}}" class="sheet msg-sheet">
+    <view class="grab"></view>
+    <view class="ms-head">
+      <view wx:if="{{msgView === 'thread' && msgSessions.length > 1}}" class="ms-back tap" bindtap="backToSessions">‹</view>
+      <text class="ms-title">{{p.isOwner ? '商品咨询记录' : '商品交易咨询'}}</text>
+      <view wx:if="{{msgUnread > 0}}" class="ms-unread">{{msgUnread}} 条未读</view>
+      <view wx:if="{{msgView === 'thread'}}" class="ms-refresh tap" bindtap="onRefreshMessages">刷新</view>
+      <view class="ms-close tap" bindtap="closeMsgSheet"><view class="mk-icon icon-close"></view></view>
+    </view>
+
+    <!-- 当前咨询的商品摘要 -->
+    <view wx:if="{{p}}" class="ms-product">
+      <image wx:if="{{p.images && p.images[0]}}" class="ms-prod-thumb" src="{{p.images[0]}}" mode="aspectFill"></image>
+      <view wx:else class="ms-prod-thumb ms-prod-ph"><view class="mk-icon icon-empty-box"></view></view>
+      <view class="ms-prod-info">
+        <text class="ms-prod-title clamp1">{{p.title}}</text>
+        <view class="ms-prod-meta">
+          <text class="ms-prod-price">{{p.price > 0 ? '¥' + p.priceText : '面议'}}</text>
+          <text class="ms-prod-note">仅用于沟通成色、议价与校内交接</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 卖家视角：多买家咨询记录列表（无头像、非会话气泡） -->
+    <scroll-view wx:if="{{msgView === 'sessions'}}" scroll-y class="ms-sessions">
+      <view
+        wx:for="{{msgSessions}}"
+        wx:key="peerId"
+        class="ms-session tap"
+        data-peer="{{item.peerId}}"
+        data-nick="{{item.peerNick}}"
+        bindtap="onOpenSession"
+      >
+        <view class="ms-sess-main">
+          <view class="ms-sess-top">
+            <text class="ms-sess-tag">咨询 #{{index + 1}}</text>
+            <text class="ms-sess-time">{{item.timeText}}</text>
+            <view wx:if="{{item.unread > 0}}" class="ms-sess-dot">{{item.unread > 99 ? '99+' : item.unread}}</view>
+          </view>
+          <text class="ms-sess-last clamp2">{{item.lastContent}}</text>
+        </view>
+        <view class="mk-icon icon-right ms-sess-chev"></view>
+      </view>
+      <view wx:if="{{!msgSessions.length}}" class="ms-empty">
+        <view class="mk-icon icon-bell ms-empty-ic"></view>
+        <text class="ms-empty-title">暂无咨询记录</text>
+        <text class="ms-empty-text">有同学询问成色、价格或交接方式后会显示在这里</text>
+      </view>
+    </scroll-view>
+
+    <!-- 卡片式问答记录（非气泡聊天样式） -->
+    <block wx:else>
+      <scroll-view scroll-y class="ms-list" scroll-into-view="{{msFocusView}}" scroll-with-animation enhanced>
+        <block wx:if="{{msgList.length}}">
+          <view
+            wx:for="{{msgList}}"
+            wx:key="id"
+            id="ms-{{item.id}}"
+            class="ms-card {{item.isMine ? 'mine' : 'theirs'}} {{msFocusView === 'ms-' + item.id ? 'focus' : ''}}"
+          >
+            <view class="ms-card-head">
+              <text class="ms-role {{item.isMine ? 'mine' : ''}}">{{p.isOwner ? (item.isMine ? '我的回复' : '买家咨询') : (item.isMine ? '我的提问' : '卖家回复')}}</text>
+              <text class="ms-time">{{item.timeText}}</text>
+            </view>
+            <text class="ms-content" user-select>{{item.content}}</text>
+          </view>
+        </block>
+        <view wx:else class="ms-empty">
+          <view class="mk-icon icon-bell ms-empty-ic"></view>
+          <text class="ms-empty-title">暂无咨询记录</text>
+          <text class="ms-empty-text">可询问商品成色、议价或校内交接时间</text>
+        </view>
+      </scroll-view>
+
+      <!-- 交易快捷提问（仅买家视角） -->
+      <view wx:if="{{!p.isOwner}}" class="ms-quick">
+        <view
+          wx:for="{{quickQuestions}}"
+          wx:key="*this"
+          class="ms-qchip tap"
+          data-text="{{item}}"
+          bindtap="onPickQuickQuestion"
+        >{{item}}</view>
+      </view>
+
+      <view class="ms-form">
+        <textarea
+          class="ms-textarea"
+          placeholder="{{p.isOwner ? '填写对买家咨询的回复（1-200 字）' : '填写你想咨询的商品问题，如成色、交接地点（1-200 字）'}}"
+          placeholder-class="ms-placeholder"
+          value="{{msgInput}}"
+          maxlength="200"
+          auto-height
+          show-confirm-bar="{{false}}"
+          bindinput="onMsgInput"
+        />
+        <view class="ms-form-foot">
+          <text class="ms-counter">{{msgInput.length}}/200</text>
+          <view class="btn ms-submit {{msgSending ? 'btn-disabled' : ''}}" bindtap="onSendMsg">{{msgSending ? '提交中...' : (p.isOwner ? '提交回复' : '提交咨询')}}</view>
+        </view>
+      </view>
+    </block>
   </view>
 </view>
